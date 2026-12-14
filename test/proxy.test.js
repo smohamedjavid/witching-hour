@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import cg, { matchRoute } from '../api/cg.js';
 import history from '../api/history.js';
+import { rateGuard, clientIp, _hitCount, MAX_TRACKED } from '../lib/upstream.js';
 
+process.env.VERCEL = '1'; // trust x-forwarded-for in these tests, as on Vercel
 const POOL = 'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE';
 const KEY = 'TEST-KEY-do-not-leak-123';
 
@@ -244,4 +246,50 @@ test('a response in an unknown shape is an error, not a crash', async () => {
       assert.equal(r.res.statusCode, 502);
     },
   );
+});
+
+test('rate guard map has a hard cap, oldest dropped first, even inside one window', () => {
+  const req = (ip) => ({ headers: { 'x-forwarded-for': ip }, socket: {} });
+  for (let i = 0; i < MAX_TRACKED + 500; i++) rateGuard(req(`198.18.${i >> 8}.${i & 255}`), 'cap', 90);
+  assert.ok(_hitCount() <= MAX_TRACKED);
+});
+
+test('client address: forwarding headers only on Vercel, socket address otherwise', () => {
+  const req = { headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1', 'x-real-ip': '198.51.100.1' }, socket: { remoteAddress: '127.0.0.1' } };
+  assert.equal(clientIp(req), '203.0.113.5');
+  delete process.env.VERCEL;
+  assert.equal(clientIp(req), '127.0.0.1');
+  process.env.VERCEL = '1';
+  assert.equal(clientIp({ headers: { 'x-real-ip': '198.51.100.1' }, socket: {} }), '198.51.100.1');
+  assert.equal(clientIp({ headers: { 'x-forwarded-for': 'x'.repeat(5000) }, socket: {} }).length, 64);
+});
+
+test('upstream budget breaker: past the hourly limit, cache still answers and the rest get 503', async () => {
+  const { _resetBudget } = await import('../lib/upstream.js');
+  process.env.COINGECKO_API_KEY = KEY;
+  process.env.UPSTREAM_HOURLY_LIMIT = '2';
+  _resetBudget();
+  try {
+    await withFetch(
+      () => ok({ data: [] }),
+      async (calls) => {
+        const q = (d) => ({ path: '/networks/solana/trending_pools', duration: d, page: '5' });
+        assert.equal((await call(cg, q('5m'))).res.statusCode, 200);
+        assert.equal((await call(cg, q('1h'))).res.statusCode, 200);
+        const third = await call(cg, q('6h'));
+        assert.equal(third.res.statusCode, 503);
+        assert.equal(third.json.error, 'busy');
+        assert.match(third.json.message, /Try again later/);
+        assert.ok(Number(third.res.headers['retry-after']) > 0);
+        assert.equal((await call(cg, q('5m'))).res.statusCode, 200); // cached
+        const h = await call(history, { pool: 'So11111111111111111111111111111111111111112' });
+        assert.equal(h.res.statusCode, 503);
+        assert.equal(calls.length, 2);
+        assert.ok(!third.res.body.includes(KEY));
+      },
+    );
+  } finally {
+    delete process.env.UPSTREAM_HOURLY_LIMIT;
+    _resetBudget();
+  }
 });
