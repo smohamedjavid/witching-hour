@@ -63,6 +63,14 @@ test('allow-list refuses everything else', () => {
   assert.equal(matchRoute('/search/pools', { query: 'a'.repeat(65) }), null);
   assert.equal(matchRoute('/networks/solana/pools/short', {}), null);
   assert.equal(matchRoute(undefined, {}), null);
+  // inherited object keys are not rules
+  for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    assert.equal(matchRoute('/networks/solana/trending_pools', JSON.parse(`{"${k}":"x"}`)), null, k);
+  }
+  // encoded or smuggled paths
+  for (const p of [`/networks/solana/pools/${POOL}%2f..`, `/networks/solana/pools/${POOL}?x=1`, `/networks/solana/pools/${POOL}#x`, `/networks/solana/pools/${POOL}\n`, `//evil.example/networks/solana/trending_pools`, `https://evil.example/networks/solana/trending_pools`, `/networks/solana/%2e%2e/trending_pools`, '/networks/solana/trending_pools/'.repeat(10)]) {
+    assert.equal(matchRoute(p, {}), null, p);
+  }
 });
 
 test('proxy: GET only, and bad requests get short plain errors', async () => {

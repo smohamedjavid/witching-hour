@@ -43,7 +43,7 @@ export function matchRoute(path, query) {
   const clean = {};
   for (const [k, v] of Object.entries(query)) {
     if (k === 'path') continue;
-    const rule = route.params[k];
+    const rule = Object.hasOwn(route.params, k) ? route.params[k] : null; // not inherited keys such as "constructor"
     if (!rule || typeof v !== 'string' || !rule.test(v)) return null;
     clean[k] = v;
   }

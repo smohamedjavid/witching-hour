@@ -64,3 +64,13 @@ test('every line of the file is at most 75 octets and the file ends with CRLF', 
   for (const l of s.split('\r\n')) assert.ok(new TextEncoder().encode(l).length <= 75);
   assert.ok(s.endsWith('\r\n'));
 });
+
+test('a token name cannot start a new calendar line (lone CR, CRLF, other control characters)', () => {
+  const evil = 'X\rBEGIN:VALARM\r\nTRIGGER:-PT1M\nEND:VALARM\u0000\u001b';
+  assert.equal(escapeText(evil), 'X\\nBEGIN:VALARM\\nTRIGGER:-PT1M\\nEND:VALARM');
+  const ics = buildIcs({ title: evil, description: evil, zone: 'UTC', startHour: 3, durationHours: 3, firstDay: { y: 2026, m: 1, d: 2 }, now: new Date(0), uid: 'a\r\nb@x' });
+  const lines = ics.split('\r\n');
+  assert.ok(!ics.replace(/\r\n/g, '').includes('\r'));
+  assert.ok(!ics.replace(/\r\n/g, '').includes('\n'));
+  assert.equal(lines.filter((l) => l.startsWith('BEGIN:VALARM')).length, 0);
+});

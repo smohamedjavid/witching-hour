@@ -5,7 +5,7 @@
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 
 export function escapeText(s) {
-  return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|[\r\n]/g, '\\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
 }
 
 /** Fold a content line at 75 octets, continuing lines with CRLF + one space (RFC 5545 section 3.1). */
@@ -59,7 +59,7 @@ export function buildIcs(opts) {
     'METHOD:PUBLISH',
     'X-WR-CALNAME:' + escapeText(title),
     'BEGIN:VEVENT',
-    'UID:' + uid,
+    'UID:' + escapeText(uid),
     'DTSTAMP:' + stamp(now) + 'Z',
     `${prop('DTSTART')}:${dt(start)}`,
     `${prop('DTEND')}:${dt(end)}`,
