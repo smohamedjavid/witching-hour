@@ -1,7 +1,7 @@
 // Allow-listed proxy to CoinGecko's on-chain API. The browser never sees the key.
 // GET /api/cg?path=/networks/solana/pools/<address>&include=base_token,quote_token,dex
 
-import { upstream, memo, rateGuard, sendJson, sendError, queryOf, sourceName } from '../lib/upstream.js';
+import { upstream, memo, rateGuard, sendJson, sendError, queryOf, sourceName, clientIp } from '../lib/upstream.js';
 
 const ADDR = '[1-9A-HJ-NP-Za-km-z]{32,44}';
 const INCLUDE = /^base_token,quote_token,dex$/;
@@ -65,7 +65,7 @@ export default async function handler(req, res) {
 
   try {
     const key = m.route.name + '|' + q.path + '|' + JSON.stringify(Object.entries(m.clean).sort());
-    const data = await memo(key, m.route.ttl * 1000, () => upstream(q.path, m.clean));
+    const data = await memo(key, m.route.ttl * 1000, () => upstream(q.path, m.clean, undefined, clientIp(req)));
     res.setHeader('X-Data-Source', sourceName());
     return sendJson(res, 200, data, m.route.ttl);
   } catch (e) {

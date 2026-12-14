@@ -4,7 +4,7 @@
 // Each call works for at most about 7 seconds. If the history is not complete by then (slow public API, rate limits),
 // the answer carries `complete: false` and a `cursor`; the page asks again with that cursor and joins the pieces.
 
-import { upstream, memo, rateGuard, sendJson, sendError, queryOf, ApiError, sourceName } from '../lib/upstream.js';
+import { upstream, memo, rateGuard, sendJson, sendError, queryOf, ApiError, sourceName, clientIp } from '../lib/upstream.js';
 
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const LIMIT = 1000;
@@ -15,7 +15,7 @@ const FULL_TTL = 15 * 60 * 1000;
 // Prices to 8 significant digits keeps the response small without changing any figure the page shows.
 const sig = (x) => Number(Number(x).toPrecision(8));
 
-async function fetchPage(pool, before) {
+async function fetchPage(pool, before, client) {
   const key = `page|${pool}|${before}`;
   return memo(key, FULL_TTL, async () => {
     const json = await upstream(`/networks/solana/pools/${pool}/ohlcv/hour`, {
@@ -23,7 +23,7 @@ async function fetchPage(pool, before) {
       before_timestamp: before,
       limit: LIMIT,
       currency: 'usd',
-    });
+    }, undefined, client);
     const list = json?.data?.attributes?.ohlcv_list;
     if (!Array.isArray(list)) throw new ApiError(502, 'upstream', 'The data provider sent candles in a shape this site does not know.');
     return list
@@ -49,6 +49,7 @@ export default async function handler(req, res) {
   const wait = rateGuard(req, 'history', 20);
   if (wait) return sendJson(res, 429, { error: 'rate_limited', message: `Too many history requests from your connection. Wait ${wait} seconds and try again.`, retryAfter: wait });
 
+  const ip = clientIp(req);
   const started = Date.now();
   const nowSec = Math.floor(Date.now() / 1000);
   // Start just past the current hour so the hour in progress is included; the page drops it later.
@@ -69,7 +70,7 @@ export default async function handler(req, res) {
       const t0 = Date.now();
       let rows;
       try {
-        rows = await fetchPage(pool, before);
+        rows = await fetchPage(pool, before, ip);
       } catch (e) {
         if (pages === 0) throw e;
         softError = e instanceof ApiError ? { error: e.code, message: e.message, retryAfter: e.retryAfter } : { error: 'upstream', message: 'A later page failed.' };

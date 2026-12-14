@@ -293,3 +293,35 @@ test('upstream budget breaker: past the hourly limit, cache still answers and th
     _resetBudget();
   }
 });
+
+test('per-client share: one client over its hourly share gets 429, others still get answers, refusals cost nothing', async () => {
+  const { _resetBudget, _resetClients, _budgetCounts } = await import('../lib/upstream.js');
+  process.env.COINGECKO_API_KEY = KEY;
+  process.env.UPSTREAM_CLIENT_HOURLY_LIMIT = '2';
+  _resetBudget();
+  _resetClients();
+  try {
+    await withFetch(
+      () => ok({ data: [] }),
+      async (calls) => {
+        const q = (d, page = '4') => ({ path: '/networks/solana/trending_pools', duration: d, page });
+        const A = { ip: '198.51.100.7' };
+        assert.equal((await call(cg, q('5m'), A)).res.statusCode, 200);
+        assert.equal((await call(cg, q('1h'), A)).res.statusCode, 200);
+        const over = await call(cg, q('6h'), A);
+        assert.equal(over.res.statusCode, 429);
+        assert.equal(over.json.error, 'rate_limited');
+        assert.ok(Number(over.res.headers['retry-after']) > 0);
+        assert.equal((await call(history, { pool: 'So11111111111111111111111111111111111111112' }, A)).res.statusCode, 429);
+        assert.equal((await call(cg, q('5m'), A)).res.statusCode, 200); // cached answers still come
+        assert.equal(_budgetCounts().global, 2); // refused requests did not use the global budget
+        assert.equal((await call(cg, q('6h'), { ip: '198.51.100.8' })).res.statusCode, 200); // another client
+        assert.equal(calls.length, 3);
+      },
+    );
+  } finally {
+    delete process.env.UPSTREAM_CLIENT_HOURLY_LIMIT;
+    _resetBudget();
+    _resetClients();
+  }
+});
