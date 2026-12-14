@@ -7,9 +7,9 @@ import { DAY_NAMES, DAY_SHORT, hourLabel, pad2 } from './lib/time.js';
 import { pWords } from './lib/shuffle.js';
 import { planExit, warningLevel, WARN_SHARE, isAwake, awakeHours } from './lib/planner.js';
 import { legendSvg, sampleCells } from './dial.js';
+import { esc } from './lib/esc.js';
 
-export const esc = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export { esc };
 
 export const MEASURE = {
   volume: {

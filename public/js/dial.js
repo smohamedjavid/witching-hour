@@ -4,6 +4,7 @@
 import { DIAL, polar, cellPath, arcPath, hourAngle } from './lib/geometry.js';
 import { RAMP, PAGE, AMBER, INK, hatchColor, hatchWidth } from './lib/colors.js';
 import { DAY_SHORT, DAY_NAMES, pad2 } from './lib/time.js';
+import { esc } from './lib/esc.js';
 
 const D = DIAL;
 const f1 = (n) => Math.round(n * 10) / 10;
@@ -44,7 +45,7 @@ export function nowMarkup(now) {
     `<line class="hand" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"/>` +
     `<circle class="handdot" cx="${f1(x2)}" cy="${f1(y2)}" r="5"/>` +
     `<text class="clock" x="${D.cx}" y="${D.cy + 6}" text-anchor="middle">${pad2(now.hour)}:${pad2(now.minute)}</text>` +
-    `<text class="clocksub" x="${D.cx}" y="${D.cy + 30}" text-anchor="middle">${DAY_NAMES[now.dow]}, ${now.zoneShort}</text>` +
+    `<text class="clocksub" x="${D.cx}" y="${D.cy + 30}" text-anchor="middle">${DAY_NAMES[now.dow]}, ${esc(now.zoneShort)}</text>` +
     `<text class="clocksub" x="${D.cx}" y="${D.cy - 38}" text-anchor="middle">now</text>`
   );
 }
@@ -55,7 +56,7 @@ export function nowMarkup(now) {
  */
 export function dialMarkup(cells, opts) {
   const { now, wake, bed, cursorSlot, intro, label } = opts;
-  let out = `<svg class="dial${intro ? ' intro' : ''}" id="dial" viewBox="0 0 ${D.size} ${D.size}" role="application" aria-roledescription="clock-face chart" aria-label="${label}" tabindex="0">`;
+  let out = `<svg class="dial${intro ? ' intro' : ''}" id="dial" viewBox="0 0 ${D.size} ${D.size}" role="application" aria-roledescription="clock-face chart" aria-label="${esc(label)}" tabindex="0">`;
   out += `<defs>${hatchDefs()}</defs>`;
 
   // bezel
