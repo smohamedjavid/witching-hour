@@ -1,0 +1,15 @@
+{
+  "name": "witching-hour",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Which hours of the week are dangerous for a small Solana token, and which of those patterns are real.",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

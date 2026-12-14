@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Witching Hour: which hours of the week are risky for a small Solana token</title>
+<meta name="description" content="Pick any Solana pool and see which hours of the week are thin, wide or deep-wicked, and which of those patterns are real and which are luck.">
+<meta name="theme-color" content="#ECEBF3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ECEBF3'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2349399E' stroke-width='4'/%3E%3Cpath d='M16 16V4' stroke='%23B8760F' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/style.css">
+<script type="module" src="/js/app.js"></script>
+</head>
+<body data-state="home">
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="masthead">
+  <div class="wrap masthead-row">
+    <a class="wordmark" href="/" id="wordmark">Witching Hour</a>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#real">Real or noise</a>
+      <a href="#exit">Exit planner</a>
+      <a href="#stops">Stop map</a>
+      <a href="#sessions">Sessions</a>
+      <a href="#nights">Overnight</a>
+      <a href="#calendar">Calendar</a>
+      <a href="#share">Share</a>
+      <a href="/methods">Methods</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="finder wrap" aria-labelledby="finder-h">
+    <div class="finder-intro">
+      <h1 id="finder-h" class="display">The same price is not the same risk at four in the morning.</h1>
+      <p class="lede">Small Solana tokens trade around the clock. Their liquidity does not. Paste a pool or token address, or search by name, and see which hours of the week are thin, wide or deep-wicked, and which of those patterns survive a test against luck.</p>
+    </div>
+    <form id="finder-form" class="finder-form" autocomplete="off" novalidate>
+      <label for="finder-input">Pool or token address, or a name</label>
+      <div class="finder-row">
+        <input id="finder-input" name="q" type="text" inputmode="text" spellcheck="false" autocapitalize="off" placeholder="For example SOL, bonk, or an address" aria-describedby="finder-help finder-msg">
+        <button type="submit" class="btn">Show the hours</button>
+      </div>
+      <p id="finder-help" class="hint">For a token address we use its busiest pool and tell you which one. Times show in your own time zone.</p>
+      <div id="finder-msg" class="msg" role="status" aria-live="polite"></div>
+      <ul id="finder-results" class="results" aria-label="Matching pools"></ul>
+    </form>
+  </section>
+
+  <!-- Home: shown before any pool is chosen -->
+  <section id="home" class="wrap home" aria-label="Where to start">
+    <div class="home-cols">
+      <div>
+        <h2 class="h3">Three pools to start with</h2>
+        <ul id="examples" class="picklist">
+          <li><button type="button" class="pick" data-pool="Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"><span class="pick-name">SOL / USDC</span><span class="pick-note">A strong daily rhythm. The hours around the US open stand out.</span></button></li>
+          <li><button type="button" class="pick" data-pool="EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx"><span class="pick-name">WIF / SOL</span><span class="pick-note">Busiest and widest in the US afternoon, and the shuffle test agrees.</span></button></li>
+          <li><button type="button" class="pick" data-pool="DRAf8QxQY86h7yeHdo9GytXAF6GoTTT8oZjknwXV6dCS"><span class="pick-name">PENGUIN / SOL</span><span class="pick-note">No pattern the shuffle test can tell from luck. Every cell on the dial is hatched.</span></button></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="h3">Trading right now</h2>
+        <p class="hint">The pools CoinGecko lists as trending on Solana.</p>
+        <ul id="trending" class="picklist" aria-live="polite">
+          <li class="skeleton-line"></li><li class="skeleton-line"></li><li class="skeleton-line"></li><li class="skeleton-line"></li>
+        </ul>
+      </div>
+    </div>
+    <div class="home-how">
+      <h2 class="h3">What you get</h2>
+      <p>A 24-hour dial with a ring for every day of the week, built from the pool's hourly candles. Switch between traded volume, price range and the wick below the open. Hatched cells could be luck; solid cells survive a shuffle test that allows for 168 hours being checked at once. Below the dial: an exit planner for your waking hours, a stop map, session shares, overnight moves, a calendar file with the pool's quietest hours, and a share image.</p>
+    </div>
+  </section>
+
+  <!-- Loading -->
+  <section id="loading" class="wrap loading" aria-live="polite" aria-busy="true" hidden>
+    <div class="stage">
+      <div class="stagefig"><div class="skeleton-dial" role="img" aria-label="The dial is loading"></div></div>
+      <div class="side">
+        <div class="skeleton-line wide"></div><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div>
+        <p id="loading-text" class="hint">Looking the pool up.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Error -->
+  <section id="problem" class="wrap problem" hidden>
+    <h2 class="h3" id="problem-title">Something went wrong</h2>
+    <p id="problem-text"></p>
+    <p class="problem-actions"><button type="button" class="btn" id="problem-retry">Try again</button> <a class="textlink" href="/">Start over</a></p>
+  </section>
+
+  <!-- Ready -->
+  <div id="ready" hidden>
+    <section class="wrap stage" aria-labelledby="pool-title">
+      <div class="stagefig">
+        <div class="viewswitch" role="group" aria-label="How to show the picture">
+          <button type="button" class="tab" data-view="dial" aria-pressed="true">Dial</button>
+          <button type="button" class="tab" data-view="table" aria-pressed="false">Table</button>
+        </div>
+        <figure class="figure" id="figure">
+          <div id="dial-host" class="dial-host"></div>
+          <div id="table-host" class="table-host" hidden></div>
+          <figcaption class="caption" id="figcaption"></figcaption>
+        </figure>
+      </div>
+      <aside class="side" aria-label="What the picture says">
+        <h2 id="pool-title" class="pool-title"></h2>
+        <p id="pool-meta" class="pool-meta"></p>
+        <p id="finding" class="finding"></p>
+
+        <fieldset class="control" id="measure-set">
+          <legend>Measure</legend>
+          <div class="tabs" role="radiogroup">
+            <input type="radio" name="measure" id="m-volume" value="volume"><label for="m-volume">Traded volume</label>
+            <input type="radio" name="measure" id="m-range" value="range"><label for="m-range">Price range</label>
+            <input type="radio" name="measure" id="m-wick" value="wick"><label for="m-wick">Wick below the open</label>
+          </div>
+          <p id="measure-help" class="hint"></p>
+        </fieldset>
+
+        <fieldset class="control" id="zone-set">
+          <legend>Time zone</legend>
+          <div class="tabs" role="radiogroup">
+            <input type="radio" name="zone" id="z-local" value="local"><label for="z-local" id="z-local-label">My time</label>
+            <input type="radio" name="zone" id="z-utc" value="UTC"><label for="z-utc">UTC</label>
+            <input type="radio" name="zone" id="z-other" value="other"><label for="z-other">Another zone</label>
+          </div>
+          <div id="zone-other" class="zone-other" hidden>
+            <label for="zone-input" class="sr">Time zone name</label>
+            <input id="zone-input" list="zone-list" type="text" placeholder="For example Asia/Tokyo" spellcheck="false" autocapitalize="off">
+            <datalist id="zone-list"></datalist>
+            <p id="zone-msg" class="msg" role="status" aria-live="polite"></p>
+          </div>
+        </fieldset>
+
+        <fieldset class="control" id="day-set">
+          <legend>Your day</legend>
+          <div class="daypick">
+            <label for="wake">I wake at</label>
+            <select id="wake"></select>
+            <label for="bed">and go to bed at</label>
+            <select id="bed"></select>
+          </div>
+          <p class="hint">Marked in amber on the dial. The planner and the overnight view use these hours.</p>
+        </fieldset>
+
+        <div class="legend" id="legend" aria-label="How to read the colours"></div>
+        <div class="readout" id="readout" role="status" aria-live="polite"></div>
+      </aside>
+    </section>
+
+    <div class="wrap notices" id="notices" aria-live="polite"></div>
+
+    <section id="real" class="wrap tool" aria-labelledby="real-h">
+      <div class="tool-head">
+        <h2 id="real-h" class="h2">Is the pattern real, or luck?</h2>
+        <p>Inside each week we deal the hours out again at random, 1,000 times, and see how big a gap between the busiest and quietest hour luck alone makes. If the real gap is bigger than almost all of those, the pattern is real. Every hour is also checked on its own, with an allowance for looking at 168 hours at once.</p>
+      </div>
+      <div class="tool-body" id="real-out"></div>
+    </section>
+
+    <section id="exit" class="wrap tool" aria-labelledby="exit-h">
+      <div class="tool-head">
+        <h2 id="exit-h" class="h2">Planning an exit</h2>
+        <p>Your waking hours are <strong id="exit-awake">07:00 to 23:00</strong>. Change them beside the dial. Typical means the median hour in the pool's history.</p>
+        <div class="field">
+          <label for="order">Rough order size, in US dollars</label>
+          <input id="order" type="number" inputmode="decimal" min="0" step="any" value="2000">
+          <p class="hint">Only used to compare against how much the pool trades in an hour.</p>
+        </div>
+      </div>
+      <div class="tool-body" id="exit-out"></div>
+    </section>
+
+    <section id="stops" class="wrap tool" aria-labelledby="stops-h">
+      <div class="tool-head">
+        <h2 id="stops-h" class="h2">Where a stop would have been hit</h2>
+        <p>For every past entry hour, did the price fall as far as the stop within the holding time, and how far below the stop did that candle close? Thin pools fill stops worse than the stop level. The first view starts on the tightest setting that was hit often enough to say anything.</p>
+        <fieldset class="control compact">
+          <legend>Stop distance below entry</legend>
+          <div class="tabs" role="radiogroup">
+            <input type="radio" name="stop" id="s5" value="0.05"><label for="s5">5%</label>
+            <input type="radio" name="stop" id="s10" value="0.1"><label for="s10">10%</label>
+            <input type="radio" name="stop" id="s20" value="0.2"><label for="s20">20%</label>
+            <input type="radio" name="stop" id="s30" value="0.3"><label for="s30">30%</label>
+          </div>
+        </fieldset>
+        <fieldset class="control compact">
+          <legend>Holding time</legend>
+          <div class="tabs" role="radiogroup">
+            <input type="radio" name="hold" id="h4" value="4"><label for="h4">4 hours</label>
+            <input type="radio" name="hold" id="h8" value="8"><label for="h8">8 hours</label>
+            <input type="radio" name="hold" id="h12" value="12"><label for="h12">12 hours</label>
+            <input type="radio" name="hold" id="h24" value="24"><label for="h24">24 hours</label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="tool-body" id="stops-out"></div>
+    </section>
+
+    <section id="sessions" class="wrap tool" aria-labelledby="sessions-h">
+      <div class="tool-head">
+        <h2 id="sessions-h" class="h2">Asia, Europe and the US</h2>
+        <p>Who is awake when the volume comes and when the big falls come. The three sessions are fixed eight-hour thirds of the UTC day and are defined on the <a href="/methods#sessions">methods page</a>.</p>
+      </div>
+      <div class="tool-body" id="sessions-out"></div>
+    </section>
+
+    <section id="nights" class="wrap tool" aria-labelledby="nights-h">
+      <div class="tool-head">
+        <h2 id="nights-h" class="h2">While you sleep</h2>
+        <p>The price when you go to bed against the price when you wake, on every night in the data. Your sleeping hours are <strong id="nights-sleep">23:00 to 07:00</strong>.</p>
+      </div>
+      <div class="tool-body" id="nights-out"></div>
+    </section>
+
+    <section id="calendar" class="wrap tool" aria-labelledby="calendar-h">
+      <div class="tool-head">
+        <h2 id="calendar-h" class="h2">Put the thin hours in your calendar</h2>
+        <p>One repeating daily event, in your time zone, over the pool's quietest three hours. Your phone will then show them as thin hours for this token.</p>
+      </div>
+      <div class="tool-body" id="calendar-out"></div>
+    </section>
+
+    <section id="share" class="wrap tool" aria-labelledby="share-h">
+      <div class="tool-head">
+        <h2 id="share-h" class="h2">Share this view</h2>
+        <p>The address of this page always holds the pool, the measure and the time zone, so the link opens the same view.</p>
+      </div>
+      <div class="tool-body" id="share-out">
+        <canvas id="share-canvas" width="1200" height="630" aria-label="Preview of the share image: the dial and one sentence" role="img"></canvas>
+        <p class="actions">
+          <button type="button" class="btn" id="share-download">Download the image</button>
+          <button type="button" class="btn ghost" id="share-copy">Copy the link</button>
+          <span id="share-msg" class="msg" role="status" aria-live="polite"></span>
+        </p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-row">
+    <p><a href="https://www.coingecko.com/en/api" rel="noopener">Data by CoinGecko API</a></p>
+    <p class="fine">Nothing here is advice. It describes what happened in past hours; it does not say what will happen or what to do. <a href="/methods">How the numbers are made and what they cannot say</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

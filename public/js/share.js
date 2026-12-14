@@ -1,0 +1,195 @@
+// The share card (drawn on a canvas, saved as PNG) and the calendar download.
+
+import { DIAL, cellPath, hourAngle, polar } from './lib/geometry.js';
+import { RAMP, PAGE, INK, AMBER, hatchColor, hatchWidth } from './lib/colors.js';
+
+const D = DIAL;
+
+function hatchPattern(ctx, color, width = 2) {
+  const t = document.createElement('canvas');
+  t.width = 6;
+  t.height = 6;
+  const c = t.getContext('2d');
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.beginPath();
+  c.moveTo(-1, 7);
+  c.lineTo(7, -1);
+  c.moveTo(-1, 1);
+  c.lineTo(1, -1);
+  c.moveTo(5, 7);
+  c.lineTo(7, 5);
+  c.stroke();
+  return ctx.createPattern(t, 'repeat');
+}
+
+function wrap(ctx, text, maxWidth) {
+  const words = text.split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = w;
+    } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * cells: 168 x { bin, solid, nodata }. info: { title, subtitle, sentence }.
+ */
+export async function drawShareCard(canvas, cells, info) {
+  try {
+    await Promise.all([document.fonts.load('400 40px Fraunces'), document.fonts.load('400 24px "Schibsted Grotesk"'), document.fonts.load('600 24px "Schibsted Grotesk"')]);
+  } catch {
+    /* fall back to system fonts */
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no canvas');
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.fillStyle = PAGE;
+  ctx.fillRect(0, 0, W, H);
+
+  // dial on the left
+  const scale = 0.8;
+  ctx.save();
+  ctx.translate(26, 20);
+  ctx.scale(scale, scale);
+  const patterns = RAMP.map((_, k) => hatchPattern(ctx, hatchColor(k), hatchWidth(k)));
+  for (let ring = 0; ring < D.rings; ring++) {
+    for (let h = 0; h < 24; h++) {
+      const c = cells[ring * 24 + h];
+      const p = new Path2D(cellPath(ring, h));
+      if (c.nodata) {
+        ctx.strokeStyle = '#C9C6DC';
+        ctx.lineWidth = 1;
+        ctx.stroke(p);
+      } else if (c.solid) {
+        ctx.fillStyle = RAMP[c.bin];
+        ctx.fill(p);
+        if (c.standout === 'low') {
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.2;
+          ctx.stroke(p);
+        }
+      } else {
+        ctx.fillStyle = patterns[c.bin];
+        ctx.fill(p);
+        ctx.strokeStyle = hatchColor(c.bin);
+        ctx.lineWidth = 1;
+        ctx.stroke(p);
+      }
+    }
+  }
+  ctx.fillStyle = INK;
+  ctx.font = '420 20px Fraunces, Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let h = 0; h < 24; h += 3) {
+    const [x, y] = polar(D.cx, D.cy, D.rNumerals - 4, hourAngle(h + 0.5));
+    ctx.fillText(String(h).padStart(2, '0'), x, y);
+  }
+  ctx.strokeStyle = '#5A5878';
+  ctx.lineWidth = 1.2;
+  for (let h = 0; h < 24; h++) {
+    const a = hourAngle(h);
+    const [x1, y1] = polar(D.cx, D.cy, D.rRim, a);
+    const [x2, y2] = polar(D.cx, D.cy, D.rRim + (h % 6 === 0 ? 12 : 6), a);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = AMBER;
+  ctx.beginPath();
+  ctx.arc(D.cx, D.cy, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.font = '380 40px Fraunces, Georgia, serif';
+  ctx.fillText(info.center || '24 h', D.cx, D.cy - 14);
+  ctx.font = '400 15px "Schibsted Grotesk", sans-serif';
+  ctx.fillStyle = '#5A5878';
+  ctx.fillText('Mon inner to Sun outer', D.cx, D.cy + 18);
+  ctx.restore();
+
+  // text on the right
+  const x = 660;
+  const w = W - x - 52;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#5A5878';
+  ctx.font = '600 22px "Schibsted Grotesk", sans-serif';
+  ctx.fillText('Witching Hour', x, 74);
+
+  ctx.fillStyle = INK;
+  ctx.font = '400 58px Fraunces, Georgia, serif';
+  let titleLines = wrap(ctx, info.title, w);
+  if (titleLines.length > 2) {
+    ctx.font = '400 44px Fraunces, Georgia, serif';
+    titleLines = wrap(ctx, info.title, w).slice(0, 2);
+  }
+  let y = 150;
+  const titleSize = ctx.font.includes('44px') ? 50 : 64;
+  for (const l of titleLines) {
+    ctx.fillText(l, x, y);
+    y += titleSize;
+  }
+  ctx.fillStyle = '#5A5878';
+  ctx.font = '400 21px "Schibsted Grotesk", sans-serif';
+  ctx.fillText(info.subtitle, x, y - 14);
+  y += 28;
+
+  ctx.fillStyle = INK;
+  ctx.font = '400 29px "Schibsted Grotesk", sans-serif';
+  const lines = wrap(ctx, info.sentence, w);
+  for (const l of lines.slice(0, 6)) {
+    ctx.fillText(l, x, y);
+    y += 40;
+  }
+
+  ctx.fillStyle = '#5A5878';
+  ctx.font = '400 18px "Schibsted Grotesk", sans-serif';
+  ctx.fillText('Solid: stands out from luck. Dark outline: reliably low. Hatched: could be luck.', x, H - 76);
+  ctx.fillText('Past hours only. Not advice.   Data by CoinGecko API', x, H - 48);
+}
+
+export function download(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function canvasToBlob(canvas) {
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no image'))), 'image/png'));
+}
+
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}

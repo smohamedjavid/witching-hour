@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methods: how Witching Hour makes its numbers</title>
+<meta name="description" content="Every definition and formula behind Witching Hour, how the shuffle test works in plain words, sample sizes, and what the tool cannot say.">
+<meta name="theme-color" content="#ECEBF3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ECEBF3'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2349399E' stroke-width='4'/%3E%3Cpath d='M16 16V4' stroke='%23B8760F' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="masthead">
+  <div class="wrap masthead-row">
+    <a class="wordmark" href="/">Witching Hour</a>
+    <nav class="topnav" aria-label="Pages">
+      <a href="/">The tool</a>
+      <a href="/methods" aria-current="page">Methods</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap methods">
+  <div class="methods-head">
+    <h1 class="display">How the numbers are made, and what they cannot say.</h1>
+    <p class="lede">Everything the tool shows is a count or a median over past hourly candles. This page gives every definition, the shuffle test in plain words, the sample sizes behind each figure, and the limits. Nothing on the site is advice: it describes what happened.</p>
+    <nav class="toc" aria-label="On this page">
+      <a href="#data">Data</a>
+      <a href="#hours">Hour of the week</a>
+      <a href="#measures">The three measures</a>
+      <a href="#shuffle">The shuffle test</a>
+      <a href="#cells">Single hours and the 168 looks</a>
+      <a href="#planner">Exit planner</a>
+      <a href="#stopmap">Stop map</a>
+      <a href="#sessions">Sessions</a>
+      <a href="#overnight">Overnight</a>
+      <a href="#calendar">Calendar file</a>
+      <a href="#limits">What it cannot say</a>
+      <a href="#sources">Sources</a>
+    </nav>
+  </div>
+
+  <section id="data" class="msec">
+    <h2 class="h2">Data</h2>
+    <div class="prose">
+      <p>The source is CoinGecko's on-chain API. A small server on this site calls it, so the API key never reaches your browser, and the browser only talks to this site. The server accepts a fixed list of paths and nothing else.</p>
+      <div class="table-wrap"><table class="plain">
+        <caption>The CoinGecko paths the site uses</caption>
+        <thead><tr><th scope="col">Path (under /onchain)</th><th scope="col">Used for</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">/networks/solana/pools/{pool}/ohlcv/hour</th><td>The hourly candles: time, open, high, low, close, volume in US dollars. Up to 1,000 per call; the server pages back with <em>before_timestamp</em> and returns the whole history in one answer (about 228 days, up to about 5,500 candles).</td></tr>
+          <tr><th scope="row">/networks/solana/pools/{pool}?include=base_token,quote_token,dex</th><td>The pool's name, exchange, creation date, liquidity and 24-hour volume.</td></tr>
+          <tr><th scope="row">/networks/solana/tokens/{token}/pools?sort=h24_volume_usd_desc</th><td>For a token address: its pools, busiest first. The page uses the busiest one and says so.</td></tr>
+          <tr><th scope="row">/search/pools?query=&amp;network=solana</th><td>Search by name.</td></tr>
+          <tr><th scope="row">/networks/solana/trending_pools</th><td>The pools listed on the first screen.</td></tr>
+        </tbody>
+      </table></div>
+      <p>A candle for an hour in which nobody traded does not exist in the data. The tool keeps those hours: they count as <strong>zero volume</strong>, and they are left out of the range and wick figures, because a candle with no trades has no range.</p>
+      <p>Only complete hours are used. The hour in progress is dropped. If a pool has not traded for more than 48 hours, its history ends at its last trade and the page says so; the silence since then is not counted as thin hours.</p>
+    </div>
+  </section>
+
+  <section id="hours" class="msec">
+    <h2 class="h2">Hour of the week</h2>
+    <div class="prose">
+      <p>Each candle is placed in one of 168 cells: a day from Monday to Sunday and an hour from 00 to 23, read off the clock in the time zone you chose (your own by default, UTC, or any other). Cell number = day &times; 24 + hour, with Monday 00:00 as 0.</p>
+      <p><strong>Clock changes.</strong> Hours are placed by the wall clock, so a cell always means the same time on your clock. When clocks go forward, the skipped hour has no data that week. When they go back, the hour that happens twice puts both of its candles into the same cell. A week is a local Monday-to-Sunday week, and it can have 167 or 169 hours. After a change, the same UTC hour lands one cell later on the dial, which is what a person living in that zone experiences.</p>
+      <p><strong>Sample size.</strong> A cell rests on the weeks the pool had data for that hour. The read-out for every cell says how many (for example &ldquo;24 of 32 weeks&rdquo;). For volume that is every week in the history, because silent hours count as zero. For range and wick it is only the weeks in which the pool traded in that hour. A cell with fewer than 3 values shows no median. A <em>full week</em> is 168 hours of history; below 4 full weeks the page gives no verdict at all.</p>
+    </div>
+  </section>
+
+  <section id="measures" class="msec">
+    <h2 class="h2">The three measures</h2>
+    <div class="prose">
+      <p>Every figure for a cell is the <strong>median</strong> across the past weeks, so one wild week cannot drag it.</p>
+      <ul>
+        <li><strong>Traded volume.</strong> Dollars traded in the hour, as the data provider reports them. Hours with no trades are zero.</li>
+        <li><strong>Price range.</strong> High divided by low, minus one, in each hour with trades. A value of 0.03 means the price swung 3% from the hour's lowest to its highest trade.</li>
+        <li><strong>Wick below the open.</strong> One minus low divided by open. A value of 0.02 means that, at its lowest, the price was 2% under where the hour began.</li>
+      </ul>
+      <p>The colour of a cell is its median placed on a six-step violet scale from the pool's smallest cell to about its 95th percentile (volume is placed on a logarithmic scale, because it spans orders of magnitude; range and wick are linear). The colours compare cells of one pool with each other. They do not compare pools.</p>
+    </div>
+  </section>
+
+  <section id="shuffle" class="msec">
+    <h2 class="h2">The shuffle test</h2>
+    <div class="prose">
+      <p>The question: is the difference between busy hours and quiet hours bigger than luck would make?</p>
+      <p><strong>The idea in plain words.</strong> Take one real week. It has 168 hours with their real volumes. Now deal those same 168 numbers out to the hours of that week at random, so Tuesday 04:00 might get what was really Friday 16:00. Do that to every week, rebuild the 7&times;24 table of medians, and measure the gap between its highest and lowest cell. Repeat 1,000 times. This shows how big a gap luck alone makes, when it is true that the hour of the week does not matter. Because each week keeps its own numbers, a week that was busy overall stays busy in every shuffle, so a few hot weeks cannot fake a daily pattern.</p>
+      <p><strong>The p-value.</strong> Count how many of the shuffles had a gap at least as large as the real one, call it <em>k</em>. The p-value is (k + 1) / (1,000 + 1). Adding one is deliberate: with a finite number of shuffles you can never claim a chance of exactly zero. If k is 0 the page says &ldquo;a gap this large showed up in none of 1,000 shuffles&rdquo;. If k is 7 it says &ldquo;in fewer than 1 in 100 shuffles (7 of 1,000)&rdquo;.</p>
+      <p><strong>The verdict.</strong> p below 0.01: <em>real</em>. Below 0.05: <em>probably real</em>. Otherwise: <em>could be luck</em>. These are conventions, not laws; the counts are shown so you can judge for yourself.</p>
+      <p><strong>Reproducible.</strong> The shuffles use a seeded random generator (mulberry32). The seed comes from the pool address and the measure, so the same pool gives the same answer every time and on every machine.</p>
+      <p><strong>Weeks needed.</strong> With fewer than 4 full weeks there are too few past weeks per hour. The page says there are not enough weeks to tell and shows no verdict. Pools only a few days old fall in this group.</p>
+    </div>
+  </section>
+
+  <section id="cells" class="msec">
+    <h2 class="h2">Single hours and the 168 looks</h2>
+    <div class="prose">
+      <p>The test above is about the whole picture. The dial also marks single hours: <strong>solid</strong> means an hour that stands out from luck, <strong>hatched</strong> means it could be luck. If you check 168 hours separately, some will look odd by chance alone (at the usual 5% level, about 8 of them), so the hour-by-hour check has to allow for that.</p>
+      <p><strong>Each hour on its own.</strong> In every shuffle each cell's median is turned into a z-score: how many typical shuffle-spreads it sits from the average of that cell's shuffled medians. An hour's p-value is the share of shuffles in which its own z-score, in either direction, was at least as far from zero as the real one (with the same +1 rule as above). Both directions are tested: an hour can stand out as unusually high (busy, wide, deep) or unusually low (thin, calm, shallow).</p>
+      <p><strong>The correction: Benjamini and Hochberg, at a 10% false discovery rate.</strong> Sort the hours' p-values from smallest to largest. With <em>m</em> hours, find the largest rank <em>k</em> whose p-value is at most 0.10 &times; <em>k</em> / <em>m</em>, and mark every hour up to that rank. This controls the <em>share</em> of marked hours that are luck, not the chance of any mistake: <strong>about one in ten of the solid hours may still be luck.</strong> That is the trade for a dial where real structure can be seen. Hours with no median (fewer than 3 values) are left out of <em>m</em>.</p>
+      <p><strong>Reliably thin.</strong> A solid hour that stands out on the low side is drawn with a firm dark outline, because for a trader holding through the night the thin hours are the ones that matter, and a pale solid cell next to pale hatched cells cannot otherwise be told apart. When such a stretch exists, the sentence beside the dial names it first.</p>
+      <p><strong>The stricter count.</strong> The numbers table also shows how many hours stand out under the stricter max-statistic method of Westfall and Young: for each shuffle, record the largest absolute z-score of any hour, and let an hour stand out only if its own beats that in 95% of shuffles. That keeps the chance of marking <em>any</em> luck hour at 5%, and it usually marks far fewer hours.</p>
+      <p><strong>A note on what "stands out" means.</strong> Each hour is compared with what an average hour looks like after shuffling. A pool with a very thin night therefore pulls that average down, and ordinary hours can then look slightly busy by comparison. The overall verdict does not depend on this: it is the gap test above, and it is not changed by how single hours are marked. The test is tested on synthetic data with a planted pattern (found, in both directions) and on pure noise (flagged no more often than the stated rate).</p>
+    </div>
+  </section>
+
+  <section id="planner" class="msec">
+    <h2 class="h2">Exit planner</h2>
+    <div class="prose">
+      <p>You give the hours you are awake (wake time up to bed time, in the zone you chose) and a rough order size in US dollars. Weekdays (Monday to Friday) and weekends (Saturday and Sunday) are treated separately, because their rhythms differ. For each clock hour the page takes the median volume and the median range over every such hour in the history.</p>
+      <p>It then looks at every run of three consecutive waking hours (or fewer, if you are awake for fewer) and names the one with the highest average typical volume and the one with the lowest. The sentence compares them: &ldquo;this pool trades about 3 times what it does between &hellip;&rdquo;. The ratio is the busy stretch's typical volume divided by the thin stretch's.</p>
+      <p><strong>Order as a share of the hour</strong> is order size divided by that hour's typical volume. The page adds a plain warning when it is at least 3% (and a stronger wording from 10%): an order that is a large share of an hour's trading is itself a large part of the market in that hour. These two thresholds are a rule of thumb for readability, not a model of price impact. Price impact depends on liquidity in the pool, which hourly candles do not show.</p>
+    </div>
+  </section>
+
+  <section id="stopmap" class="msec">
+    <h2 class="h2">Stop map</h2>
+    <div class="prose">
+      <p>For every past hour that could have been an entry (and had a full holding window inside the history):</p>
+      <ul>
+        <li><strong>Entry price</strong> is the open of that hour's candle. If nobody traded that hour, it is the close of the last candle before it, provided that was within 24 hours; otherwise the hour is skipped.</li>
+        <li><strong>Stop level</strong> = entry &times; (1 &minus; stop distance).</li>
+        <li><strong>Hit</strong> means that in any candle from the entry hour up to the holding time (4, 8, 12 or 24 hours), the low was at or below the stop level. Each entry counts once.</li>
+        <li><strong>Below the stop</strong> is, for the first candle that crossed, the stop level minus that candle's close, divided by the stop level, and never less than zero. A candle that dipped through the level but closed back above it counts as 0. This is how far under its level a stop would roughly have ended up if the candle's close were the fill. It is an indicator, not a fill price.</li>
+        <li><strong>Gapped</strong> counts the hits where the crossing candle had already opened at or below the stop level: the price never traded at the level, so a stop there could not have filled at it.</li>
+      </ul>
+      <p>The table shows counts (&ldquo;5/29&rdquo;: hit in 5 of 29 past entries) and the colour follows the rate. Cells with fewer than 10 past entries are hatched, and cells with fewer than 3 show a dash. The first view starts on the smallest stop distance (5, 10, 20 or 30%), and for it the shortest holding time, at which the stop was touched at least 20 times in the history. If a pool almost never reaches any stop, the page says so in a sentence instead of showing an empty table. A candle's low can be a single trade on a thin pool; whether a real stop order would have been filled there depends on the order book, which this data does not contain.</p>
+    </div>
+  </section>
+
+  <section id="sessions" class="msec">
+    <h2 class="h2">Sessions</h2>
+    <div class="prose">
+      <p>The sessions are fixed eight-hour thirds of the UTC day, whatever zone you pick:</p>
+      <ul>
+        <li><strong>Asia</strong>: 00:00 to 08:00 UTC (business hours in Tokyo, Seoul, Singapore and Hong Kong).</li>
+        <li><strong>Europe</strong>: 08:00 to 16:00 UTC (London, Frankfurt, Paris).</li>
+        <li><strong>US</strong>: 16:00 to 24:00 UTC (New York and the US afternoon and evening).</li>
+      </ul>
+      <p>They are simple on purpose, and they overlap real markets only roughly. Equal thirds make the comparison fair: a third of the clock would carry a third of the volume if time of day did not matter.</p>
+      <p><strong>Share of volume</strong> is the dollars traded in the session's hours over all dollars traded. <strong>Largest falls</strong> are the biggest hourly drops from open to close, taking the top 5% of the pool's traded hours by size of the fall (at least 10 hours); the table states how many that is and how large the smallest one was. The share of those falls in each session is a count, shown with its total.</p>
+    </div>
+  </section>
+
+  <section id="overnight" class="msec">
+    <h2 class="h2">Overnight</h2>
+    <div class="prose">
+      <p>A night starts at the hour whose clock time is your bed time and ends at the next hour whose clock time is your wake time, in the zone you chose. The price at each end is the open of that hour's candle (or the last close within 24 hours if nobody traded then). The move is the wake price divided by the bed price, minus one.</p>
+      <p>The page reports the median move across all nights, the worst and best night, the number of nights down by <em>more than</em> 10% (exactly 10% does not count), and the median of the lowest point reached during the night relative to the bed price. A night whose morning is not yet in the data is not counted, and nights with no price at either end are left out and counted separately.</p>
+    </div>
+  </section>
+
+  <section id="calendar" class="msec">
+    <h2 class="h2">Calendar file</h2>
+    <div class="prose">
+      <p>The quietest stretch is the run of three consecutive clock hours (it may cross midnight) with the lowest average of the hourly median volumes, pooling all days of the week. The file holds one event that repeats daily from tomorrow, written with your zone's name so it follows clock changes, marked as free time. It follows the iCalendar format (RFC 5545). The zone is named but its rules are not embedded, which the common calendar apps accept.</p>
+    </div>
+  </section>
+
+  <section id="limits" class="msec">
+    <h2 class="h2">What the tool cannot say</h2>
+    <div class="prose">
+      <ul>
+        <li><strong>Past hours do not promise future hours.</strong> A pattern that was real over 32 weeks can end next week.</li>
+        <li><strong>A pool's habits change when its holders change.</strong> A token that moves from one community or time zone to another, a listing, an airdrop, a new market maker: any of these can move the busy hours. The history is mixed over all of it.</li>
+        <li><strong>Candles hide the order inside the hour.</strong> An hour with a 6% range may have moved evenly or in a single trade. The wick figures use the lowest trade of the hour, which on a thin pool can be one print.</li>
+        <li><strong>Medians are typical, not worst.</strong> A typical hour is not a bad hour. The stop map and the overnight view are there for the bad ones.</li>
+        <li><strong>Volume is what the provider reports.</strong> It can include bot and wash trading that no hourly figure can separate from real interest.</li>
+        <li><strong>Limited history.</strong> About 228 days (180 on the free public service). Younger pools have less, and below 4 full weeks there is no verdict.</li>
+        <li><strong>Only the pool you see.</strong> A token can trade in many pools; the page uses one, and says which.</li>
+        <li><strong>Not advice.</strong> The page describes what happened. It never says what to do.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="sources" class="msec">
+    <h2 class="h2">Sources</h2>
+    <div class="prose">
+      <ul>
+        <li><a href="https://docs.coingecko.com/reference/pool-ohlcv-contract-address" rel="noopener">CoinGecko API documentation</a>, on-chain endpoints. Data by CoinGecko API.</li>
+        <li>Westfall, P. H. and Young, S. S. (1993). <em>Resampling-Based Multiple Testing</em>. Wiley. The max-statistic correction.</li>
+        <li>Phipson, B. and Smyth, G. K. (2010). Permutation p-values should never be zero. <em>Statistical Applications in Genetics and Molecular Biology</em>, 9(1). The (k + 1) / (N + 1) rule.</li>
+        <li>RFC 5545, Internet Calendaring and Scheduling Core Object Specification (iCalendar).</li>
+        <li>The IANA time zone database, through the browser's Intl API.</li>
+        <li>Fonts: Fraunces and Schibsted Grotesk, both under the SIL Open Font License, served from this site.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-row">
+    <p><a href="https://www.coingecko.com/en/api" rel="noopener">Data by CoinGecko API</a></p>
+    <p class="fine">Nothing here is advice. It describes what happened in past hours; it does not say what will happen or what to do. <a href="/">Back to the tool</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
