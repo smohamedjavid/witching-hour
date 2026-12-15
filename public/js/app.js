@@ -29,6 +29,7 @@ import {
   esc,
   exitHtml,
   extremeWindows,
+  realLowWindow,
   tipHtml,
   weekMedian,
   findingCandidates,
@@ -1025,7 +1026,14 @@ function renderNextThin() {
     const reliable = (test.verdict === 'real' || test.verdict === 'likely') && !combine(test, test.oos).cautious;
     if (reliable) {
       const now = nowParts(cur.zone);
-      win = nextThinWindow(test.cells.map((c) => c.standout === 'low'), now.slot, now.minute);
+      // Same thin hours the headline names: hours the test marks reliably thin on their own, plus the
+      // 3-hour daily stretch it found (realLowWindow), on every day of the week.
+      const real = realLowWindow(test);
+      const low = new Array(168).fill(false);
+      for (const c of test.cells) {
+        if (c.standout === 'low' || (real && (((c.slot % 24) - real.start + 24) % 24) < 3)) low[c.slot] = true;
+      }
+      win = nextThinWindow(low, now.slot, now.minute);
       if (win) {
         const hod = hourOfDayStats(cur.obs, 'all');
         const w = extremeWindows(hod, 'volume', 3);
