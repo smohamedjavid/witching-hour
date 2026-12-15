@@ -34,21 +34,30 @@ function moonGlyph(x, y) {
   return `<g transform="translate(${f1(x)} ${f1(y)})"><circle class="glyph" r="8"/><circle cx="4.2" cy="-2.6" r="7" fill="${PAGE}"/></g>`;
 }
 
-/** Hand, current-hour outline and the clock in the middle. `now` = { dow, hour, minute, label } */
-export function nowMarkup(now) {
+/**
+ * Hand, current-hour outline, the day's elapsed arc and the clock in the middle. `now` = { dow, hour, minute, label }
+ * With `sweep`, the hand swings from midnight to the time now (CSS, see .sweep) after the rings have filled in.
+ */
+export function nowMarkup(now, { sweep = false } = {}) {
   if (!now) return '';
-  const a = hourAngle(now.hour + now.minute / 60);
-  const [x1, y1] = polar(D.cx, D.cy, 74, a);
-  const [x2, y2] = polar(D.cx, D.cy, D.rRim + 10, a);
+  const th = hourAngle(now.hour + now.minute / 60);
+  const deg = f1((th * 180) / Math.PI);
+  const [x1, y1] = polar(D.cx, D.cy, 74, th);
+  const [x2, y2] = polar(D.cx, D.cy, D.rRim + 10, th);
+  const rEl = D.rHole - 9;
+  const elapsed = th > 0.02 ? `<path class="elapsed" pathLength="1" d="${arcPath(D.cx, D.cy, rEl, 0, th)}"/>` : '';
   return (
-    `<path class="nowhalo" d="${cellPath(now.dow, now.hour)}"/>` +
-    `<path class="nowcell" d="${cellPath(now.dow, now.hour)}"/>` +
+    `<g class="nowlayer${sweep ? ' sweep' : ''}" style="--a:${deg}deg">` +
+    `<g class="nowmark"><path class="nowhalo" d="${cellPath(now.dow, now.hour)}"/><path class="nowcell" d="${cellPath(now.dow, now.hour)}"/></g>` +
+    elapsed +
+    `<g class="handg">` +
     `<line class="handhalo" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"/>` +
     `<line class="hand" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"/>` +
-    `<circle class="handdot" cx="${f1(x2)}" cy="${f1(y2)}" r="5"/>` +
-    `<text class="clock" x="${D.cx}" y="${D.cy + 6}" text-anchor="middle">${pad2(now.hour)}:${pad2(now.minute)}</text>` +
+    `<circle class="handdot" cx="${f1(x2)}" cy="${f1(y2)}" r="5"/></g>` +
+    `<g class="clockg"><text class="clock" x="${D.cx}" y="${D.cy + 6}" text-anchor="middle">${pad2(now.hour)}:${pad2(now.minute)}</text>` +
     `<text class="clocksub" x="${D.cx}" y="${D.cy + 30}" text-anchor="middle">${DAY_NAMES[now.dow]}, ${esc(now.zoneShort)}</text>` +
-    `<text class="clocksub" x="${D.cx}" y="${D.cy - 38}" text-anchor="middle">now</text>`
+    `<text class="clocksub" x="${D.cx}" y="${D.cy - 38}" text-anchor="middle">now</text></g>` +
+    `</g>`
   );
 }
 
@@ -119,7 +128,7 @@ export function dialMarkup(cells, opts) {
   }
   out += `</g>`;
 
-  out += `<g id="nowg">${nowMarkup(now)}</g>`;
+  out += `<g id="nowg">${nowMarkup(now, { sweep: !!intro })}</g>`;
   out += `<path class="cursor" id="cursor" d="${cursorSlot != null && cursorSlot >= 0 ? cellPath(Math.floor(cursorSlot / 24), cursorSlot % 24) : ''}"/>`;
   out += `</svg>`;
   return out;

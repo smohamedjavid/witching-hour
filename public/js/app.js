@@ -7,7 +7,9 @@ import { looksWrong, shortHistory, sortPools, sortTrending, ageDays, MIN_HISTORY
 import { recencyCheck } from './lib/recency.js';
 import { surveySentence, surveyTableHtml, shortDate } from './survey.js';
 import { dialMarkup as homeDialMarkup } from './dial.js';
-import { buildObservations, MEASURES, silentShare } from './lib/hourweek.js';
+import { buildObservations, MEASURES, silentShare, hourOfDayStats } from './lib/hourweek.js';
+import { combine } from './lib/verdict.js';
+import { nextThinWindow, windowFigures, nextThinSentence } from './lib/nextthin.js';
 import { DEFAULT_SHUFFLES } from './lib/shuffle.js';
 import { analyzeMeasure } from './lib/analyze.js';
 import { isValidZone, localParts, hourLabel, canonicalZone } from './lib/time.js';
@@ -26,6 +28,9 @@ import {
   calendarHtml,
   esc,
   exitHtml,
+  extremeWindows,
+  tipHtml,
+  weekMedian,
   findingCandidates,
   findingHtml,
   hourTableHtml,
@@ -64,6 +69,7 @@ let hover = null;
 let pinned = null; // slot picked by click or keys; null means "the current hour"
 let lastNowSlot = -1;
 let lastRenderedCells = null;
+let lastMed = NaN;
 
 // ---------------------------------------------------------------- address bar
 
@@ -427,11 +433,14 @@ function renderHomeDial() {
   const last = new Date(h.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const label = `Traded volume by hour of the week for ${h.pool.name}, UTC, saved data. Midnight at the top, Monday innermost. Open the pool for the full view.`;
   host.innerHTML =
-    `<div class="dial-host">${homeDialMarkup(h.cells, { now, label })}</div>` +
+    `<div class="dial-host">${homeDialMarkup(h.cells, { now, label, intro: !reducedMotion() })}</div>` +
     `<figcaption class="home-say"><p class="finding">${h.finding}</p>` +
-    `<p class="actions"><button type="button" class="btn" data-pool="${esc(h.pool.address)}">Open ${esc(h.pool.name)}</button></p>` +
     `<p class="caption">${esc(h.pool.name)}${h.pool.dex ? ' on ' + esc(h.pool.dex) : ''}, traded volume, UTC, ${esc(first)} to ${esc(last)}. Saved ${esc(shortDate(h.runDate))}; opening the pool loads it live in your time zone. <a href="https://www.coingecko.com/en/api" rel="noopener">Data by CoinGecko API</a></p></figcaption>`;
   $('#dial')?.removeAttribute('tabindex');
+  if (!reducedMotion()) setTimeout(() => $('#home-dial #dial')?.classList.remove('intro'), 3400);
+  const hn = $('#home-next');
+  if (hn) hn.dataset.sig = '';
+  renderHomeNext();
 }
 
 function renderSurvey() {
@@ -684,6 +693,7 @@ function renderStage(allowIntro = true) {
   const test = cur.tests ? cur.tests[m] : null;
   const cells = currentCells();
   lastRenderedCells = cells;
+  lastMed = weekMedian(cells);
   const now = nowParts(cur.zone);
   lastNowSlot = now.slot;
   const info = data.info;
@@ -708,7 +718,7 @@ function renderStage(allowIntro = true) {
     dialHost.innerHTML = dialMarkup(cells, { now, wake: state.wake, bed: state.bed, cursorSlot: hover ?? pinned, intro, label });
     if (introPending) {
       introPending = false;
-      if (intro) setTimeout(() => $('#dial')?.classList.remove('intro'), 2600);
+      if (intro) setTimeout(() => $('#dial')?.classList.remove('intro'), 3400);
     }
     bindDial();
   } else {
@@ -719,6 +729,7 @@ function renderStage(allowIntro = true) {
   const last = obs.tEnd ? new Date(obs.tEnd * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   $('#figcaption').innerHTML = `${esc(meta.name)} by hour of the week, ${esc(zoneLabel(cur.zone))}, from ${obs.tradedHours.toLocaleString('en-US')} hourly candles, ${esc(first)} to ${esc(last)}. Midnight at the top, Monday innermost. <a href="https://www.coingecko.com/en/api" rel="noopener">Data by CoinGecko API</a>`;
   renderReadout();
+  renderNextThin();
 }
 
 function renderReadout() {
@@ -726,13 +737,14 @@ function renderReadout() {
   const slot = effectiveSlot();
   const cell = lastRenderedCells[slot];
   const test = cur.tests ? cur.tests[state.m] : null;
-  $('#readout').innerHTML = readoutHtml({ cell, measure: state.m, test, obs: cur.obs, isNow: slot === nowParts(cur.zone).slot && hover == null && pinned == null, zoneLabel: zoneLabel(cur.zone) });
+  $('#readout').innerHTML = readoutHtml({ cell, measure: state.m, test, obs: cur.obs, isNow: slot === nowParts(cur.zone).slot && hover == null && pinned == null, zoneLabel: zoneLabel(cur.zone), med: lastMed });
 }
 
 function setCursorVisual() {
   const slot = hover ?? pinned;
   const path = $('#cursor');
   if (path) path.setAttribute('d', slot != null ? cursorPathFor(slot) : '');
+  updateTip();
   $$('#table-host td.cur').forEach((td) => td.classList.remove('cur'));
   if (slot != null) $(`#table-host td[data-slot="${slot}"]`)?.classList.add('cur');
 }
@@ -802,6 +814,7 @@ function renderTestsArrived() {
   if (document.body.dataset.state !== 'ready') return;
   const cells = currentCells();
   lastRenderedCells = cells;
+  lastMed = weekMedian(cells);
   $('#finding').innerHTML = findingHtml(cur.obs, state.m, cur.tests[state.m]);
   if (state.view === 'dial' && $('#dial')) {
     for (const path of $$('#dial path.cell')) {
@@ -831,6 +844,7 @@ function renderTestsArrived() {
     $('#table-host').innerHTML = hourTableHtml({ cells, measure: state.m, nowSlot: lastNowSlot, wake: state.wake, bed: state.bed, zoneLabel: zoneLabel(cur.zone), cursorSlot: hover ?? pinned });
   }
   renderReadout();
+  renderNextThin();
   renderReal();
   renderNotices();
   renderShare();
@@ -952,6 +966,203 @@ function downloadIcs() {
   if (msg) msg.textContent = 'Calendar file saved. Open it to add the event.';
 }
 
+
+// ---------------------------------------------------------------- the card that follows the pointer
+
+function updateTip() {
+  const tip = $('#tip');
+  const svg = $('#dial');
+  const slot = hover ?? pinned;
+  if (!tip) return;
+  if (slot == null || !svg || state.view !== 'dial' || !lastRenderedCells) {
+    tip.hidden = true;
+    return;
+  }
+  const test = cur.tests ? cur.tests[state.m] : null;
+  tip.classList.toggle('glide', !tip.hidden);
+  tip.innerHTML = tipHtml({ cell: lastRenderedCells[slot], measure: state.m, test, zoneLabel: zoneLabel(cur.zone), med: lastMed });
+  tip.hidden = false;
+  const fig = $('#figure');
+  const fr = fig.getBoundingClientRect();
+  const sr = svg.getBoundingClientRect();
+  const k = sr.width / DIAL.size;
+  const ring = Math.floor(slot / 24);
+  const a = (((slot % 24) + 0.5) / 24) * 2 * Math.PI;
+  const r = DIAL.rHole + (ring + 0.5) * DIAL.ringW;
+  const x = sr.left - fr.left + (DIAL.cx + r * Math.sin(a)) * k;
+  const y = sr.top - fr.top + (DIAL.cy - r * Math.cos(a)) * k;
+  const w = tip.offsetWidth;
+  const h = tip.offsetHeight;
+  let left = x + 16;
+  if (left + w > fr.width) left = x - 16 - w;
+  left = Math.max(0, Math.min(left, fr.width - w));
+  let top = y + 14;
+  if (top + h > fr.height - 4) top = y - 14 - h;
+  tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(0, top))}px)`;
+}
+
+// ---------------------------------------------------------------- the next thin stretch
+
+const zoneWordFor = (zone) => (zone === localZone ? 'your time' : zone === 'UTC' ? 'UTC' : zoneLabel(zone));
+
+function nextThinHtml({ status, win, fig, zoneWord }) {
+  const { text, countdown } = nextThinSentence({ status, win, fig, zoneWord });
+  const cap = win?.active ? 'left in this thin stretch' : 'to the next thin stretch';
+  const big = countdown ? `<p class="nt-big"><b>${esc(countdown)}</b><span>${cap}</span></p>` : '';
+  return `<svg class="ico nt-ico" aria-hidden="true"><use href="#i-tide"/></svg>${big}<p class="nt-text">${esc(text)}</p>`;
+}
+
+function renderNextThin() {
+  const host = $('#nextthin');
+  if (!host || !cur.obs || document.body.dataset.state !== 'ready') return;
+  const test = cur.tests ? cur.tests.volume : null;
+  let status = 'ok';
+  let win = null;
+  let fig = null;
+  if (!test) status = 'pending';
+  else if (test.status !== 'ok') status = 'short';
+  else {
+    const reliable = (test.verdict === 'real' || test.verdict === 'likely') && !combine(test, test.oos).cautious;
+    if (reliable) {
+      const now = nowParts(cur.zone);
+      win = nextThinWindow(test.cells.map((c) => c.standout === 'low'), now.slot, now.minute);
+      if (win) {
+        const hod = hourOfDayStats(cur.obs, 'all');
+        const w = extremeWindows(hod, 'volume', 3);
+        fig = windowFigures(win, hod.map((h) => h.volume), w ? w.hi.value : NaN);
+      }
+    }
+  }
+  const html = nextThinHtml({ status, win, fig, zoneWord: zoneWordFor(cur.zone) });
+  if (host.dataset.sig !== html) {
+    host.dataset.sig = html;
+    host.innerHTML = html;
+  }
+  host.dataset.kind = win ? (win.active ? 'active' : 'next') : status === 'ok' ? 'none' : status;
+}
+
+/** The saved example on the first screen gets the same line, from the saved cells (UTC). */
+function renderHomeNext() {
+  const host = $('#home-next');
+  if (!host || !homeData || document.body.dataset.state !== 'home') return;
+  const now = nowParts('UTC');
+  const win = nextThinWindow(homeData.cells.map((c) => !c.nodata && c.standout === 'low'), now.slot, now.minute);
+  const html = nextThinHtml({ status: 'ok', win, fig: null, zoneWord: 'UTC' });
+  if (host.dataset.sig !== html) {
+    host.dataset.sig = html;
+    host.innerHTML = html + `<p class="actions nt-actions"><button type="button" class="btn" data-pool="${esc(homeData.pool.address)}">Open ${esc(homeData.pool.name)} live</button></p>`;
+  }
+}
+
+function minuteTick() {
+  renderNextThin();
+  renderHomeNext();
+  setTimeout(minuteTick, 60000 - (Date.now() % 60000) + 250);
+}
+
+
+// ---------------------------------------------------------------- suggestions under the search box
+// Instant and local: the 80 pools of the survey plus the three starting pools. Anything else goes to the search on Enter.
+
+const START_POOLS = [
+  { address: 'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE', name: 'SOL / USDC', dex: 'Orca', start: true },
+  { address: 'EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx', name: 'WIF / SOL', dex: 'Raydium', start: true },
+  { address: 'DRAf8QxQY86h7yeHdo9GytXAF6GoTTT8oZjknwXV6dCS', name: 'PENGUIN / SOL', dex: '', start: true },
+];
+const SUGGEST_MARK = { keeps: ['keeps', 'keeps a weekly clock'], 'does not': ['luck', 'no clock beyond luck'], short: ['short', 'too little history'] };
+let sgIndex = -1;
+let sgItems = [];
+
+function suggestPool(q) {
+  const t = q.trim().toLowerCase();
+  const seen = new Set();
+  const all = [];
+  const byAddr = new Map((surveyData?.rows || []).map((r) => [r.address, r]));
+  for (const p of START_POOLS) {
+    const r = byAddr.get(p.address);
+    all.push(r ? { ...p, weeks: r.weeks, result: r.measures?.volume?.result } : p);
+    seen.add(p.address);
+  }
+  for (const r of surveyData?.rows || []) {
+    if (seen.has(r.address)) continue;
+    seen.add(r.address);
+    all.push({ address: r.address, name: r.name, dex: r.dex, weeks: r.weeks, result: r.measures?.volume?.result });
+  }
+  if (!t) return all.slice(0, START_POOLS.length);
+  if (t.length > 20) return [];
+  return all.filter((p) => p.name.toLowerCase().includes(t) || p.address.toLowerCase().startsWith(t)).slice(0, 6);
+}
+
+function suggestHtml(items, empty) {
+  const head = empty ? `<li class="sg-head" role="presentation">Start with</li>` : '';
+  return (
+    head +
+    items
+      .map((p, i) => {
+        const m = SUGGEST_MARK[p.result];
+        const meta = [p.dex, p.weeks ? `${p.weeks} weeks of history` : ''].filter(Boolean).join(', ');
+        return `<li role="option" id="sg-${i}" class="sg-item" data-pool="${esc(p.address)}" aria-selected="false"><span class="sg-name">${esc(p.name)}</span>${meta ? `<span class="sg-meta">${esc(meta)}</span>` : ''}${m ? `<span class="sg-mark sg-${m[0]}">${m[1]}</span>` : ''}</li>`;
+      })
+      .join('')
+  );
+}
+
+function bindSuggest() {
+  const input = $('#finder-input');
+  const list = $('#finder-suggest');
+  if (!input || !list) return;
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    sgIndex = -1;
+  };
+  const mark = (i) => {
+    sgIndex = i;
+    $$('.sg-item', list).forEach((li, k) => li.setAttribute('aria-selected', String(k === i)));
+    if (i >= 0) input.setAttribute('aria-activedescendant', `sg-${i}`);
+    else input.removeAttribute('aria-activedescendant');
+  };
+  const show = () => {
+    sgItems = suggestPool(input.value);
+    if (!sgItems.length) return close();
+    list.innerHTML = suggestHtml(sgItems, !input.value.trim());
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    mark(-1);
+  };
+  const pick = (address) => {
+    close();
+    input.value = '';
+    loadPool(address);
+  };
+  input.addEventListener('input', show);
+  input.addEventListener('focus', show);
+  input.addEventListener('blur', () => setTimeout(close, 120));
+  input.addEventListener('keydown', (e) => {
+    if (list.hidden) {
+      if (e.key === 'ArrowDown') show();
+      return;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = sgItems.length;
+      mark(e.key === 'ArrowDown' ? (sgIndex + 1) % n : (sgIndex - 1 + n) % n);
+    } else if (e.key === 'Enter' && sgIndex >= 0) {
+      e.preventDefault();
+      pick(sgItems[sgIndex].address);
+    } else if (e.key === 'Escape') {
+      close();
+    }
+  });
+  list.addEventListener('mousedown', (e) => e.preventDefault());
+  list.addEventListener('click', (e) => {
+    const li = e.target.closest('.sg-item');
+    if (li) pick(li.dataset.pool);
+  });
+  $('#finder-form').addEventListener('submit', close);
+}
+
 // ---------------------------------------------------------------- the clock hand
 
 setInterval(() => {
@@ -968,9 +1179,11 @@ setInterval(() => {
 // ---------------------------------------------------------------- start
 
 function init() {
+  minuteTick();
   readUrl();
   bindControls();
   bindSurvey();
+  bindSuggest();
   loadTrending();
   syncControls();
   if (state.pool) loadPool(state.pool, { push: false });

@@ -14,6 +14,15 @@
 </head>
 <body data-state="home">
 <a class="skip" href="#main">Skip to the content</a>
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6M10.5 1.5v3M1.5 10.5h3"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13"/><path d="M6 7V3.5h12V7M3 11h18"/><rect x="15" y="14" width="6" height="3"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M8 10.8l8-4M8 13.2l8 4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M6.5 10L12 15.5 17.5 10M4 20.5h16"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2"/></symbol>
+  <symbol id="i-tide" viewBox="0 0 24 24"><path d="M2 11c3-6 5-6 8 0s5 6 8 0c1-2 2-3 4-3"/><path d="M2 20h20M2 17v3M7 18v2M12 17v3M17 18v2M22 17v3"/></symbol>
+</svg>
+
 
 <header class="masthead">
   <div class="wrap masthead-row">
@@ -26,7 +35,7 @@
       <a href="#nights">Overnight</a>
       <a href="#calendar">Calendar</a>
       <a href="#share">Share</a>
-      <a href="/week">My week</a>
+      <a href="/week" class="navicon"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>My week</a>
       <a href="/methods">Methods</a>
     </nav>
   </div>
@@ -41,13 +50,18 @@
     <form id="finder-form" class="finder-form" autocomplete="off" novalidate>
       <label for="finder-input">Pool or token address, or a name</label>
       <div class="finder-row">
-        <input id="finder-input" name="q" type="text" inputmode="text" spellcheck="false" autocapitalize="off" placeholder="For example SOL, bonk, or an address" aria-describedby="finder-help finder-msg">
+        <div class="combo">
+          <svg class="ico combo-ico" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="finder-input" name="q" type="text" inputmode="text" spellcheck="false" autocapitalize="off" placeholder="For example SOL, bonk, or an address" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="finder-suggest" aria-describedby="finder-help finder-msg">
+          <ul id="finder-suggest" class="suggest" role="listbox" aria-label="Pools to start with" hidden></ul>
+        </div>
         <button type="submit" class="btn">Show the hours</button>
       </div>
       <p id="finder-help" class="hint">For a token address we use its busiest pool and tell you which one. Times show in your own time zone.</p>
       <div id="finder-msg" class="msg" role="status" aria-live="polite"></div>
       <ul id="finder-results" class="results" aria-label="Matching pools"></ul>
     </form>
+    <div class="home-next nextthin" id="home-next" role="group" aria-label="Next thin stretch for the example pool"></div>
     <figure class="home-dial" id="home-dial" aria-label="An example: SOL / USDC"></figure>
   </section>
 
@@ -105,7 +119,15 @@
 
   <!-- Ready -->
   <div id="ready" hidden>
-    <section class="wrap stage" aria-labelledby="pool-title">
+    <section class="wrap poolhead" aria-labelledby="pool-title">
+      <div class="ph-title">
+        <h2 id="pool-title" class="pool-title"></h2>
+        <p id="pool-meta" class="pool-meta"></p>
+      </div>
+      <div class="nextthin" id="nextthin" role="group" aria-label="Next thin stretch"></div>
+    </section>
+
+    <section class="wrap stage" aria-label="The dial and what it says">
       <div class="stagefig">
         <div class="viewswitch" role="group" aria-label="How to show the picture">
           <button type="button" class="tab" data-view="dial" aria-pressed="true">Dial</button>
@@ -114,12 +136,11 @@
         <figure class="figure" id="figure">
           <div id="dial-host" class="dial-host"></div>
           <div id="table-host" class="table-host" hidden></div>
+          <div class="tip" id="tip" aria-hidden="true" hidden></div>
           <figcaption class="caption" id="figcaption"></figcaption>
         </figure>
       </div>
       <aside class="side" aria-label="What the picture says">
-        <h2 id="pool-title" class="pool-title"></h2>
-        <p id="pool-meta" class="pool-meta"></p>
         <p id="finding" class="finding"></p>
 
         <fieldset class="control" id="measure-set">
@@ -244,8 +265,8 @@
       <div class="tool-body" id="share-out">
         <canvas id="share-canvas" width="1200" height="630" aria-label="Preview of the share image: the dial and one sentence" role="img"></canvas>
         <p class="actions">
-          <button type="button" class="btn" id="share-download">Download the image</button>
-          <button type="button" class="btn ghost" id="share-copy">Copy the link</button>
+          <button type="button" class="btn" id="share-download"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download the image</button>
+          <button type="button" class="btn ghost" id="share-copy"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>Copy the link</button>
           <span id="share-msg" class="msg" role="status" aria-live="polite"></span>
         </p>
       </div>

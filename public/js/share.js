@@ -109,10 +109,10 @@ export async function drawShareCard(canvas, cells, info) {
   ctx.fill();
   ctx.fillStyle = INK;
   ctx.font = '500 38px Besley, Georgia, serif';
-  ctx.fillText(info.center || '24 h', D.cx, D.cy - 14);
+  ctx.fillText(info.center || '24 h', D.cx, D.cy - 24);
   ctx.font = '400 15px "Libre Franklin", sans-serif';
   ctx.fillStyle = '#48606F';
-  ctx.fillText('Mon inner to Sun outer', D.cx, D.cy + 18);
+  ctx.fillText('Mon inner to Sun outer', D.cx, D.cy + 32);
   ctx.restore();
 
   // text on the right. Every block is wrapped to the column, so nothing can run off the edge.
@@ -162,7 +162,7 @@ export async function drawShareCard(canvas, cells, info) {
   foot.forEach((l, i) => ctx.fillText(l, x, footTop + 18 + i * 26));
 
   // the finding: the fullest version that fits, at the largest size that fits
-  const room = footTop - 18 - y;
+  const room = footTop - 24 - y;
   const options = info.candidates && info.candidates.length ? info.candidates : [info.sentence];
   let chosen = null;
   search: for (const text of options) {

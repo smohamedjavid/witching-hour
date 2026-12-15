@@ -13,12 +13,21 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6M10.5 1.5v3M1.5 10.5h3"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13"/><path d="M6 7V3.5h12V7M3 11h18"/><rect x="15" y="14" width="6" height="3"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M8 10.8l8-4M8 13.2l8 4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M6.5 10L12 15.5 17.5 10M4 20.5h16"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2"/></symbol>
+  <symbol id="i-tide" viewBox="0 0 24 24"><path d="M2 11c3-6 5-6 8 0s5 6 8 0c1-2 2-3 4-3"/><path d="M2 20h20M2 17v3M7 18v2M12 17v3M17 18v2M22 17v3"/></symbol>
+</svg>
+
 <header class="masthead">
   <div class="wrap masthead-row">
     <a class="wordmark" href="/">Witching Hour</a>
     <nav class="topnav" aria-label="Pages">
       <a href="/">The tool</a>
-      <a href="/week">My week</a>
+      <a href="/week" class="navicon"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>My week</a>
       <a href="/methods" aria-current="page">Methods</a>
     </nav>
   </div>

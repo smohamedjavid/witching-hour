@@ -9,6 +9,7 @@ import { combine } from './lib/verdict.js';
 import { planExit, warningLevel, WARN_SHARE, isAwake, awakeHours } from './lib/planner.js';
 import { legendSvg, sampleCells } from './dial.js';
 import { esc } from './lib/esc.js';
+import { medianOf, vsMedianText } from './lib/vsmedian.js';
 
 export { esc };
 
@@ -201,7 +202,7 @@ export function legendHtml(measure) {
   );
 }
 
-export function readoutHtml({ cell, measure, test, obs, isNow, zoneLabel }) {
+export function readoutHtml({ cell, measure, test, obs, isNow, zoneLabel, med }) {
   const meta = MEASURE[measure];
   const title = `${DAY_NAMES[Math.floor(cell.slot / 24)]} ${hourLabel(cell.slot % 24)} to ${hourLabel((cell.slot % 24) + 1)}`;
   let body;
@@ -210,6 +211,8 @@ export function readoutHtml({ cell, measure, test, obs, isNow, zoneLabel }) {
   } else {
     const weeksWord = measure === 'volume' || cell.n === cell.nTotal ? `all ${cell.nTotal} weeks` : `${cell.n} of ${cell.nTotal} weeks (the rest had no trades that hour)`;
     body = `<p class="big">${esc(meta.fmtFull(cell.median))}</p><p>${esc(meta.typical)}, resting on ${weeksWord}.</p>`;
+    const rel = vsMedianText(cell.median, med, meta.fmt);
+    if (rel) body += `<p>That is ${esc(rel)}.</p>`;
     if (!test) body += `<p>The shuffle test is still running.</p>`;
     else if (test.status === 'insufficient') body += `<p>Not enough weeks to tell luck from pattern, so no verdict for this hour.</p>`;
     else if (cell.standout) {
@@ -596,9 +599,40 @@ export function calendarHtml({ stretch, zoneLabel, token }) {
   const b = hourLabel(stretch.start + stretch.len);
   return (
     `<p>The quietest three hours of the day for ${esc(token)} are <span class="num">${a} to ${b}</span> in ${esc(zoneLabel)}: a typical ${fmtUsd(stretch.volume)} an hour, against ${fmtUsd(stretch.busiestVolume)} an hour in the busiest three hours${Number.isFinite(stretch.ratio) && stretch.ratio >= 1.15 ? `, ${fmtTimes(stretch.ratio)} more` : ''}.</p>` +
-    `<p class="actions"><button type="button" class="btn" id="ics-download">Download the calendar file (.ics)</button><span id="ics-msg" class="msg" role="status" aria-live="polite"></span></p>` +
+    `<p class="actions"><button type="button" class="btn" id="ics-download"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>Download the calendar file (.ics)</button><span id="ics-msg" class="msg" role="status" aria-live="polite"></span></p>` +
     `<p class="small">The event repeats every day from tomorrow, is written in ${esc(zoneLabel)} so it follows clock changes, and is set to show you as free. Open the file on your phone or computer and your calendar app asks where to add it.</p>`
   );
 }
 
 export { fmtDays };
+
+/** The median hour of the week for a measure: the middle of the 168 hour-of-week medians. */
+export const weekMedian = (cells) => medianOf(cells.map((c) => (c.nodata ? NaN : c.median)));
+
+/** The small card that follows the pointer over the dial. Day and hour, the typical figure, how it compares with the pool's median hour, and the luck test. */
+export function tipHtml({ cell, measure, test, zoneLabel, med }) {
+  const meta = MEASURE[measure];
+  const s = cell.slot;
+  const head = `<div class="tip-when">${esc(DAY_SHORT[Math.floor(s / 24)])} ${hourLabel(s % 24)} to ${hourLabel((s % 24) + 1)}<span>${esc(zoneLabel)}</span></div>`;
+  if (cell.nodata) {
+    return `${head}<div class="tip-val">no median</div><div class="tip-rel">Only ${cell.n} of ${cell.nTotal} weeks had trades in this hour.</div>`;
+  }
+  let sw = 'plain';
+  let verdict;
+  if (!test) verdict = 'Luck test still running.';
+  else if (test.status === 'insufficient') verdict = 'Too few weeks for a luck test.';
+  else if (cell.standout) {
+    sw = cell.standout;
+    verdict = `Passed the luck test: reliably ${cell.standout === 'high' ? meta.high : meta.low}.`;
+  } else {
+    sw = 'luck';
+    verdict = 'Did not pass the luck test: could be luck.';
+  }
+  const rel = vsMedianText(cell.median, med, meta.fmt);
+  return (
+    head +
+    `<div class="tip-val">${esc(meta.fmt(cell.median))}<span>${esc(meta.typical)}</span></div>` +
+    (rel ? `<div class="tip-rel">${esc(rel[0].toUpperCase() + rel.slice(1))}.</div>` : '') +
+    `<div class="tip-test"><i class="sw sw-${sw}" aria-hidden="true"></i>${esc(verdict)}</div>`
+  );
+}
