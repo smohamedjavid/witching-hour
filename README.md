@@ -4,10 +4,8 @@ Small Solana tokens trade around the clock. Their liquidity does not. The same t
 
 **Witching Hour** takes any Solana pool, builds its hour-of-the-week picture from CoinGecko's hourly candles, and says honestly whether that picture is real or luck. Nothing here is advice: it describes what happened in past hours and never says what to do.
 
-<!-- LEAD: fill these two lines before submitting
-Live site: (link)
-Video, 3 minutes: (link)
--->
+**Live:** https://witchinghour.vercel.app
+<!-- VIDEO: (link) -->
 
 ![SOL / USDC: thin between 03:00 and 06:00 UTC, a pattern that survives both tests](docs/sol-usdc.png)
 
