@@ -1,0 +1,5 @@
+node_modules
+study/.cache
+.env
+.env.*
+!.env.example
