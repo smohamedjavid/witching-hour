@@ -50,8 +50,8 @@ test('colour scale: six steps, low to high, log for volume', () => {
   const logScale = makeScale([1, 10, 100, 1000, 10000], 'volume');
   assert.ok(logScale(10) < logScale(1000));
   assert.equal(RAMP.length, 6);
-  assert.equal(RAMP[0], '#E4E1F3');
-  assert.equal(RAMP[5], '#2B1F6B');
+  assert.equal(RAMP[0], '#CDE2EA');
+  assert.equal(RAMP[5], '#082F55');
   assert.ok(!lightText(2) && lightText(3));
   assert.equal(makeScale([5, 5, 5], 'range')(5), 2); // flat data: middle step, not an error
 });

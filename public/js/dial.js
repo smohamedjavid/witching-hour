@@ -41,7 +41,9 @@ export function nowMarkup(now) {
   const [x1, y1] = polar(D.cx, D.cy, 74, a);
   const [x2, y2] = polar(D.cx, D.cy, D.rRim + 10, a);
   return (
+    `<path class="nowhalo" d="${cellPath(now.dow, now.hour)}"/>` +
     `<path class="nowcell" d="${cellPath(now.dow, now.hour)}"/>` +
+    `<line class="handhalo" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"/>` +
     `<line class="hand" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"/>` +
     `<circle class="handdot" cx="${f1(x2)}" cy="${f1(y2)}" r="5"/>` +
     `<text class="clock" x="${D.cx}" y="${D.cy + 6}" text-anchor="middle">${pad2(now.hour)}:${pad2(now.minute)}</text>` +
@@ -61,17 +63,21 @@ export function dialMarkup(cells, opts) {
 
   // bezel
   out += `<g class="frame">`;
-  out += `<circle class="rim" cx="${D.cx}" cy="${D.cy}" r="${D.rRim}"/>`;
+  // the rim is a chart's scale border: ink and paper blocks, one pair per two hours
+  const rScale = D.rRim + 3;
+  const circ = 2 * Math.PI * rScale;
+  out += `<circle class="scale" cx="${D.cx}" cy="${D.cy}" r="${rScale}" stroke-dasharray="${f1(circ / 24)} ${f1(circ / 24)}" transform="rotate(-90 ${D.cx} ${D.cy})"/>`;
+  out += `<circle class="rim" cx="${D.cx}" cy="${D.cy}" r="${D.rRim}"/><circle class="rim" cx="${D.cx}" cy="${D.cy}" r="${D.rRim + 6}"/>`;
   for (let h = 0; h < 24; h++) {
     const a = hourAngle(h);
     const long = h % 6 === 0;
-    const [x1, y1] = polar(D.cx, D.cy, D.rRim, a);
-    const [x2, y2] = polar(D.cx, D.cy, D.rRim + (long ? 12 : 6), a);
+    const [x1, y1] = polar(D.cx, D.cy, D.rRim + 6, a);
+    const [x2, y2] = polar(D.cx, D.cy, D.rRim + (long ? 15 : 9), a);
     out += `<line class="tick" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"/>`;
     const [tx, ty] = polar(D.cx, D.cy, D.rNumerals, hourAngle(h + 0.5));
     out += `<text class="rimnum${h % 3 === 0 ? '' : ' minor'}" x="${f1(tx)}" y="${f1(ty + 5)}" text-anchor="middle">${pad2(h)}</text>`;
   }
-  // the visitor's own day (solid amber arc) and night (dotted), with a sun at waking and a moon at bedtime
+  // the visitor's own day (solid magenta arc) and night (dotted), with a sun at waking and a moon at bedtime
   if (Number.isInteger(wake) && Number.isInteger(bed) && wake !== bed) {
     const aw = hourAngle(wake);
     let ab = hourAngle(bed);
@@ -129,7 +135,7 @@ export function legendSvg(lowWord, highWord) {
   const w = 26;
   let s = `<svg class="legend-svg" width="${w * 6 + 4}" height="26" viewBox="0 0 ${w * 6 + 4} 26" role="img" aria-label="Colour scale from ${lowWord} to ${highWord}"><defs>${hatchDefs('lh')}</defs>`;
   RAMP.forEach((c, k) => {
-    s += `<rect x="${k * w + 2}" y="2" width="${w - 2}" height="22" fill="${c}"${k === 0 ? ' stroke="#C9C6DC" stroke-width="0.8"' : ''}/>`;
+    s += `<rect x="${k * w + 2}" y="2" width="${w - 2}" height="22" fill="${c}"${k === 0 ? ' stroke="#B4C6CC" stroke-width="0.8"' : ''}/>`;
   });
   s += `</svg>`;
   return s;

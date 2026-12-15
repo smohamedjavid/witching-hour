@@ -1,9 +1,9 @@
-// The violet ramp and how cell values are mapped onto it. One hue, pale to deep, low to high.
+// The depth ramp and how cell values are mapped onto it. One blue, shallow to deep, low to high.
 
-export const RAMP = ['#E4E1F3', '#C3BCE6', '#9C90D6', '#7163BF', '#49399E', '#2B1F6B'];
-export const INK = '#1A1830';
-export const PAGE = '#ECEBF3';
-export const AMBER = '#B8760F';
+export const RAMP = ['#CDE2EA', '#A6CCDA', '#72A9C6', '#2E7AA3', '#145283', '#082F55'];
+export const INK = '#0E2B3F';
+export const PAGE = '#F2F6F5';
+export const AMBER = '#B3146B'; // the chart magenta (name kept so imports keep working)
 
 /** Whether text on a ramp step should be white (true) or ink (false). Steps 0..2 are light. */
 export const lightText = (bin) => bin >= 3;
@@ -32,7 +32,7 @@ export function makeScale(values, measure) {
   };
 }
 
-/** Hatched cells never use a line paler than the third ramp step, so every cell edge stays readable on the page colour. */
-export const hatchColor = (bin) => RAMP[Math.max(bin, 2)];
+/** Hatched cells never use a line paler than the fourth ramp step, so the uncertain area stays readable (3:1) on the page colour. */
+export const hatchColor = (bin) => RAMP[Math.max(bin, 3)];
 /** Pale steps get thinner lines, so the level is still told by the hatch, not only by its colour. */
 export const hatchWidth = (bin) => [1.1, 1.4, 1.7, 1.8, 1.9, 2][bin];

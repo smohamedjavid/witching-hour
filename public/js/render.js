@@ -197,7 +197,7 @@ export function legendHtml(measure) {
   return (
     `<div class="legend-scale">${legendSvg(meta.low, meta.high)}<span class="legend-ends">${meta.low} to ${meta.high}</span></div>` +
     `<p>${sampleCells(4)}<span>Solid: this hour stands out from luck. Dark outline: it is reliably ${meta.low}. Hatched: could be luck. Solid hours are picked with a 10% false discovery rate, so about one in ten of them may still be luck.</span></p>` +
-    `<p><span class="amber-dot" aria-hidden="true"></span> Amber: the hand is now, the sun and moon are your waking and bed hours.</p>`
+    `<p><span class="amber-dot" aria-hidden="true"></span> Magenta: the hand is now, the sun and moon are your waking and bed hours.</p>`
   );
 }
 
@@ -224,7 +224,7 @@ export function readoutHtml({ cell, measure, test, obs, isNow, zoneLabel }) {
 /** The 7 x 24 table. Cells carry the same fill and hatch as the dial. */
 export function hourTableHtml({ cells, measure, nowSlot, wake, bed, zoneLabel, cursorSlot }) {
   const meta = MEASURE[measure];
-  const cap = `${meta.name} by hour of the week, ${zoneLabel}. Each cell is the median over past weeks. Solid cells stand out from luck (a dark outline marks a reliably ${meta.low} hour); hatched cells could be luck. Amber outline: the current hour. Amber underline: your waking hours.`;
+  const cap = `${meta.name} by hour of the week, ${zoneLabel}. Each cell is the median over past weeks. Solid cells stand out from luck (a dark outline marks a reliably ${meta.low} hour); hatched cells could be luck. Magenta outline: the current hour. Magenta underline: your waking hours.`;
   let h = `<p class="tablecap">${esc(cap)}</p><div class="table-wrap"><table class="hw"><caption class="sr">${esc(cap)}</caption><thead><tr><th scope="col"><span class="sr">Day</span></th>`;
   for (let hr = 0; hr < 24; hr++) h += `<th scope="col">${pad2(hr)}</th>`;
   h += `</tr></thead><tbody>`;
@@ -272,9 +272,9 @@ function histSvg(res, meta) {
     const bh = (counts[i] / peak) * 52;
     s += `<rect x="${4 + i * bw + 0.6}" y="${60 - bh}" width="${bw - 1.2}" height="${Math.max(bh, counts[i] ? 1 : 0)}" fill="${RAMP[2]}"/>`;
   }
-  s += `<line x1="4" y1="60.5" x2="${W - 4}" y2="60.5" stroke="#5A5878" stroke-width="1"/>`;
+  s += `<line x1="4" y1="60.5" x2="${W - 4}" y2="60.5" stroke="#48606F" stroke-width="1"/>`;
   const ox = 4 + (res.observedGap / maxG) * (W - 8);
-  s += `<line x1="${ox}" y1="6" x2="${ox}" y2="60" stroke="#1A1830" stroke-width="2.2"/>`;
+  s += `<line x1="${ox}" y1="6" x2="${ox}" y2="60" stroke="#0E2B3F" stroke-width="2.2"/>`;
   const anchor = ox > W * 0.6 ? 'end' : 'start';
   const tx = anchor === 'end' ? ox - 5 : ox + 5;
   s += `<text x="${tx}" y="14" text-anchor="${anchor}" class="chart-label">real gap</text>`;
@@ -312,8 +312,8 @@ function oosSvg(oos) {
   const w = W - L - 8;
   const h = H - T - B;
   let svg = `<svg class="chart oos-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each of ${keep.length} hours of the week placed by its rank in the first ${oos.weeksEarly} weeks and in the last ${oos.weeksLate} weeks. Rank correlation ${rho2(oos.rho)}. Dots along the rising diagonal mean the pattern held.">`;
-  svg += `<line x1="${L}" y1="${T + h}" x2="${L + w}" y2="${T}" stroke="#C9C6DC" stroke-width="1"/>`;
-  svg += `<rect x="${L}" y="${T}" width="${w}" height="${h}" fill="none" stroke="#C9C6DC" stroke-width="1"/>`;
+  svg += `<line x1="${L}" y1="${T + h}" x2="${L + w}" y2="${T}" stroke="#B4C6CC" stroke-width="1"/>`;
+  svg += `<rect x="${L}" y="${T}" width="${w}" height="${h}" fill="none" stroke="#B4C6CC" stroke-width="1"/>`;
   keep.forEach((_, j) => {
     svg += `<circle cx="${(L + (rx[j] / n) * w).toFixed(1)}" cy="${(T + h - (ry[j] / n) * h).toFixed(1)}" r="2.2" fill="${RAMP[3]}" fill-opacity="0.75"/>`;
   });
@@ -465,7 +465,7 @@ export function stopsHtml({ obs, map, zoneLabel, nowSlot }) {
   const maxRate = Math.max(0, ...map.cells.filter((c) => c.n >= 3).map((c) => c.rate));
   // No hits at all is the palest step; every other cell is spread over the remaining five steps by how often it was hit.
   const scale = (rate) => (!(rate > 0) ? 0 : 1 + Math.min(4, Math.floor((rate / maxRate) * 5)));
-  const cap = `Times the stop was touched out of past entries, by entry hour (${zoneLabel}), ${stopP}% stop, ${map.holdHours} hours held. Hatched: fewer than 10 past entries. Darker: touched more often. Amber outline: the current hour.`;
+  const cap = `Times the stop was touched out of past entries, by entry hour (${zoneLabel}), ${stopP}% stop, ${map.holdHours} hours held. Hatched: fewer than 10 past entries. Darker: touched more often. Magenta outline: the current hour.`;
   let t = `<p class="tablecap">${esc(cap)}</p><div class="table-wrap"><table class="hw stoptable"><caption class="sr">${esc(cap)}</caption><thead><tr><th scope="col"><span class="sr">Day</span></th>`;
   for (let h = 0; h < 24; h++) t += `<th scope="col">${pad2(h)}</th>`;
   t += `</tr></thead><tbody>`;
@@ -524,7 +524,7 @@ export function sessionsHtml({ sess }) {
     svg += `<rect x="${x0}" y="${y + 26}" width="${Math.max(1, fs * bw)}" height="16" fill="${RAMP[5]}"/><text x="${x0 + fs * bw + 6}" y="${y + 39}">${Number.isFinite(r.fallShare) ? f(r.fallShare) : 'n/a'} of largest falls</text>`;
   });
   const gx = x0 + bw / 3;
-  svg += `<line x1="${gx}" y1="0" x2="${gx}" y2="${rows.length * rowH}" stroke="#5A5878" stroke-dasharray="3 4"/><text x="${gx}" y="${rows.length * rowH + 18}" text-anchor="middle" class="muted">a third of the clock</text>`;
+  svg += `<line x1="${gx}" y1="0" x2="${gx}" y2="${rows.length * rowH}" stroke="#48606F" stroke-dasharray="3 4"/><text x="${gx}" y="${rows.length * rowH + 18}" text-anchor="middle" class="muted">a third of the clock</text>`;
   svg += `</svg>`;
   let table = `<div class="table-wrap"><table class="plain"><caption>Sessions in UTC. Largest falls: the ${sess.falls} biggest hourly drops from open to close, each at least ${f(sess.smallestFall)}.</caption><thead><tr><th scope="col">Session</th><th scope="col">Hours (UTC)</th><th scope="col" class="r">Share of volume</th><th scope="col" class="r">Largest falls</th></tr></thead><tbody>`;
   const hrs = ['00:00 to 08:00', '08:00 to 16:00', '16:00 to 24:00'];
@@ -561,9 +561,9 @@ function nightsHist(moves) {
     const down10 = i === 0 || (i < nb - 1 && lo + step <= -10);
     s += `<rect x="${10 + i * bw + 0.5}" y="${112 - bh}" width="${bw - 1}" height="${Math.max(c ? 1 : 0, bh)}" fill="${down10 ? RAMP[5] : RAMP[2]}"/>`;
   });
-  s += `<line x1="10" y1="112.5" x2="${W - 10}" y2="112.5" stroke="#5A5878"/>`;
+  s += `<line x1="10" y1="112.5" x2="${W - 10}" y2="112.5" stroke="#48606F"/>`;
   const zx = 10 + ((lim + 0) / step + 1) * bw;
-  s += `<line x1="${zx}" y1="6" x2="${zx}" y2="118" stroke="#1A1830" stroke-width="1"/>`;
+  s += `<line x1="${zx}" y1="6" x2="${zx}" y2="118" stroke="#0E2B3F" stroke-width="1"/>`;
   s += `<text x="${zx}" y="134" text-anchor="middle">0%</text><text x="${10 + bw}" y="134" text-anchor="start" class="muted">−30% or worse</text><text x="${W - 10}" y="134" text-anchor="end" class="muted">+30% or better</text>`;
   s += `</svg>`;
   return s;

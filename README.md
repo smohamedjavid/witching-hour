@@ -137,6 +137,6 @@ scripts/scan.mjs             command-line scan of pools
 study/survey.mjs             the survey of the busiest pools
 ```
 
-Fonts (Fraunces, Schibsted Grotesk) come from the `@fontsource-variable` npm packages, Latin subset only, self-hosted in `public/fonts/` under the SIL Open Font License. No analytics, no third-party scripts, no CDN.
+Fonts (Besley, Libre Franklin) come from the Fontsource variable builds, Latin subset only, self-hosted in `public/fonts/` under the SIL Open Font License. No analytics, no third-party scripts, no CDN.
 
 Data by CoinGecko API.

@@ -29,7 +29,7 @@ function hatchPattern(ctx, color, width = 2) {
  */
 export async function drawShareCard(canvas, cells, info) {
   try {
-    await Promise.all([document.fonts.load('400 40px Fraunces'), document.fonts.load('400 24px "Schibsted Grotesk"'), document.fonts.load('600 24px "Schibsted Grotesk"')]);
+    await Promise.all([document.fonts.load('600 40px Besley'), document.fonts.load('500 40px Besley'), document.fonts.load('400 24px "Libre Franklin"'), document.fonts.load('600 24px "Libre Franklin"')]);
   } catch {
     /* fall back to system fonts */
   }
@@ -51,7 +51,7 @@ export async function drawShareCard(canvas, cells, info) {
       const c = cells[ring * 24 + h];
       const p = new Path2D(cellPath(ring, h));
       if (c.nodata) {
-        ctx.strokeStyle = '#C9C6DC';
+        ctx.strokeStyle = '#B4C6CC';
         ctx.lineWidth = 1;
         ctx.stroke(p);
       } else if (c.solid) {
@@ -72,19 +72,32 @@ export async function drawShareCard(canvas, cells, info) {
     }
   }
   ctx.fillStyle = INK;
-  ctx.font = '420 20px Fraunces, Georgia, serif';
+  ctx.font = '500 19px Besley, Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (let h = 0; h < 24; h += 3) {
     const [x, y] = polar(D.cx, D.cy, D.rNumerals - 4, hourAngle(h + 0.5));
     ctx.fillText(String(h).padStart(2, '0'), x, y);
   }
-  ctx.strokeStyle = '#5A5878';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6;
+  for (let h = 0; h < 24; h += 2) {
+    ctx.beginPath();
+    ctx.arc(D.cx, D.cy, D.rRim + 3, hourAngle(h) - Math.PI / 2, hourAngle(h + 1) - Math.PI / 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(D.cx, D.cy, D.rRim, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(D.cx, D.cy, D.rRim + 6, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.lineWidth = 1.2;
   for (let h = 0; h < 24; h++) {
     const a = hourAngle(h);
-    const [x1, y1] = polar(D.cx, D.cy, D.rRim, a);
-    const [x2, y2] = polar(D.cx, D.cy, D.rRim + (h % 6 === 0 ? 12 : 6), a);
+    const [x1, y1] = polar(D.cx, D.cy, D.rRim + 6, a);
+    const [x2, y2] = polar(D.cx, D.cy, D.rRim + (h % 6 === 0 ? 14 : 9), a);
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -95,10 +108,10 @@ export async function drawShareCard(canvas, cells, info) {
   ctx.arc(D.cx, D.cy, 5, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = INK;
-  ctx.font = '380 40px Fraunces, Georgia, serif';
+  ctx.font = '500 38px Besley, Georgia, serif';
   ctx.fillText(info.center || '24 h', D.cx, D.cy - 14);
-  ctx.font = '400 15px "Schibsted Grotesk", sans-serif';
-  ctx.fillStyle = '#5A5878';
+  ctx.font = '400 15px "Libre Franklin", sans-serif';
+  ctx.fillStyle = '#48606F';
   ctx.fillText('Mon inner to Sun outer', D.cx, D.cy + 18);
   ctx.restore();
 
@@ -111,16 +124,16 @@ export async function drawShareCard(canvas, cells, info) {
   };
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#5A5878';
-  ctx.font = '600 22px "Schibsted Grotesk", sans-serif';
+  ctx.fillStyle = '#48606F';
+  ctx.font = '600 22px "Libre Franklin", sans-serif';
   ctx.fillText('Witching Hour', x, 74);
 
   ctx.fillStyle = INK;
-  let titleFont = '400 58px Fraunces, Georgia, serif';
+  let titleFont = '600 52px Besley, Georgia, serif';
   let titleStep = 64;
   let titleLines = fit(titleFont, info.title, 3);
   if (titleLines.length > 2) {
-    titleFont = '400 44px Fraunces, Georgia, serif';
+    titleFont = '600 40px Besley, Georgia, serif';
     titleStep = 50;
     titleLines = fit(titleFont, info.title, 2);
   }
@@ -130,8 +143,8 @@ export async function drawShareCard(canvas, cells, info) {
     ctx.fillText(l, x, y);
     y += titleStep;
   }
-  ctx.fillStyle = '#5A5878';
-  const subLines = fit('400 21px "Schibsted Grotesk", sans-serif', info.subtitle, 2);
+  ctx.fillStyle = '#48606F';
+  const subLines = fit('400 21px "Libre Franklin", sans-serif', info.subtitle, 2);
   y -= 14;
   for (const l of subLines) {
     ctx.fillText(l, x, y);
@@ -141,11 +154,11 @@ export async function drawShareCard(canvas, cells, info) {
 
   // the foot: legend and source, wrapped, anchored to the bottom edge
   const foot = [
-    ...fit('400 18px "Schibsted Grotesk", sans-serif', 'Solid: stands out from luck. Dark outline: reliably low. Hatched: could be luck.', 3),
-    ...fit('400 18px "Schibsted Grotesk", sans-serif', 'Past hours only. Not advice. Data by CoinGecko API', 2),
+    ...fit('400 18px "Libre Franklin", sans-serif', 'Solid: stands out from luck. Dark outline: reliably low. Hatched: could be luck.', 3),
+    ...fit('400 18px "Libre Franklin", sans-serif', 'Past hours only. Not advice. Data by CoinGecko API', 2),
   ];
   const footTop = H - 36 - foot.length * 26;
-  ctx.font = '400 18px "Schibsted Grotesk", sans-serif';
+  ctx.font = '400 18px "Libre Franklin", sans-serif';
   foot.forEach((l, i) => ctx.fillText(l, x, footTop + 18 + i * 26));
 
   // the finding: the fullest version that fits, at the largest size that fits
@@ -155,7 +168,7 @@ export async function drawShareCard(canvas, cells, info) {
   search: for (const text of options) {
     for (const size of [29, 26, 23, 21]) {
       const step = Math.round(size * 1.38);
-      const lines = fit(`400 ${size}px "Schibsted Grotesk", sans-serif`, text, Infinity);
+      const lines = fit(`400 ${size}px "Libre Franklin", sans-serif`, text, Infinity);
       if (lines.length * step <= room) {
         chosen = { size, step, lines };
         break search;
@@ -165,10 +178,10 @@ export async function drawShareCard(canvas, cells, info) {
   if (!chosen) {
     const size = 21;
     const step = Math.round(size * 1.38);
-    chosen = { size, step, lines: fit(`400 ${size}px "Schibsted Grotesk", sans-serif`, options[options.length - 1], Math.max(1, Math.floor(room / step))) };
+    chosen = { size, step, lines: fit(`400 ${size}px "Libre Franklin", sans-serif`, options[options.length - 1], Math.max(1, Math.floor(room / step))) };
   }
   ctx.fillStyle = INK;
-  ctx.font = `400 ${chosen.size}px "Schibsted Grotesk", sans-serif`;
+  ctx.font = `400 ${chosen.size}px "Libre Franklin", sans-serif`;
   for (const l of chosen.lines) {
     ctx.fillText(l, x, y + chosen.size);
     y += chosen.step;
