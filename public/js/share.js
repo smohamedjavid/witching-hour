@@ -2,6 +2,7 @@
 
 import { DIAL, cellPath, hourAngle, polar } from './lib/geometry.js';
 import { RAMP, PAGE, INK, AMBER, hatchColor, hatchWidth } from './lib/colors.js';
+import { wrapLines } from './lib/wraptext.js';
 
 const D = DIAL;
 
@@ -21,21 +22,6 @@ function hatchPattern(ctx, color, width = 2) {
   c.lineTo(7, 5);
   c.stroke();
   return ctx.createPattern(t, 'repeat');
-}
-
-function wrap(ctx, text, maxWidth) {
-  const words = text.split(/\s+/);
-  const lines = [];
-  let line = '';
-  for (const w of words) {
-    const test = line ? line + ' ' + w : w;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = w;
-    } else line = test;
-  }
-  if (line) lines.push(line);
-  return lines;
 }
 
 /**
@@ -116,9 +102,13 @@ export async function drawShareCard(canvas, cells, info) {
   ctx.fillText('Mon inner to Sun outer', D.cx, D.cy + 18);
   ctx.restore();
 
-  // text on the right
+  // text on the right. Every block is wrapped to the column, so nothing can run off the edge.
   const x = 660;
   const w = W - x - 52;
+  const fit = (font, text, maxLines) => {
+    ctx.font = font;
+    return wrapLines((t) => ctx.measureText(t).width, text, w, maxLines);
+  };
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#5A5878';
@@ -126,35 +116,63 @@ export async function drawShareCard(canvas, cells, info) {
   ctx.fillText('Witching Hour', x, 74);
 
   ctx.fillStyle = INK;
-  ctx.font = '400 58px Fraunces, Georgia, serif';
-  let titleLines = wrap(ctx, info.title, w);
+  let titleFont = '400 58px Fraunces, Georgia, serif';
+  let titleStep = 64;
+  let titleLines = fit(titleFont, info.title, 3);
   if (titleLines.length > 2) {
-    ctx.font = '400 44px Fraunces, Georgia, serif';
-    titleLines = wrap(ctx, info.title, w).slice(0, 2);
+    titleFont = '400 44px Fraunces, Georgia, serif';
+    titleStep = 50;
+    titleLines = fit(titleFont, info.title, 2);
   }
+  ctx.font = titleFont;
   let y = 150;
-  const titleSize = ctx.font.includes('44px') ? 50 : 64;
   for (const l of titleLines) {
     ctx.fillText(l, x, y);
-    y += titleSize;
+    y += titleStep;
   }
   ctx.fillStyle = '#5A5878';
-  ctx.font = '400 21px "Schibsted Grotesk", sans-serif';
-  ctx.fillText(info.subtitle, x, y - 14);
-  y += 28;
-
-  ctx.fillStyle = INK;
-  ctx.font = '400 29px "Schibsted Grotesk", sans-serif';
-  const lines = wrap(ctx, info.sentence, w);
-  for (const l of lines.slice(0, 6)) {
+  const subLines = fit('400 21px "Schibsted Grotesk", sans-serif', info.subtitle, 2);
+  y -= 14;
+  for (const l of subLines) {
     ctx.fillText(l, x, y);
-    y += 40;
+    y += 28;
   }
+  y += 14;
 
-  ctx.fillStyle = '#5A5878';
+  // the foot: legend and source, wrapped, anchored to the bottom edge
+  const foot = [
+    ...fit('400 18px "Schibsted Grotesk", sans-serif', 'Solid: stands out from luck. Dark outline: reliably low. Hatched: could be luck.', 3),
+    ...fit('400 18px "Schibsted Grotesk", sans-serif', 'Past hours only. Not advice. Data by CoinGecko API', 2),
+  ];
+  const footTop = H - 36 - foot.length * 26;
   ctx.font = '400 18px "Schibsted Grotesk", sans-serif';
-  ctx.fillText('Solid: stands out from luck. Dark outline: reliably low. Hatched: could be luck.', x, H - 76);
-  ctx.fillText('Past hours only. Not advice.   Data by CoinGecko API', x, H - 48);
+  foot.forEach((l, i) => ctx.fillText(l, x, footTop + 18 + i * 26));
+
+  // the finding: the fullest version that fits, at the largest size that fits
+  const room = footTop - 18 - y;
+  const options = info.candidates && info.candidates.length ? info.candidates : [info.sentence];
+  let chosen = null;
+  search: for (const text of options) {
+    for (const size of [29, 26, 23, 21]) {
+      const step = Math.round(size * 1.38);
+      const lines = fit(`400 ${size}px "Schibsted Grotesk", sans-serif`, text, Infinity);
+      if (lines.length * step <= room) {
+        chosen = { size, step, lines };
+        break search;
+      }
+    }
+  }
+  if (!chosen) {
+    const size = 21;
+    const step = Math.round(size * 1.38);
+    chosen = { size, step, lines: fit(`400 ${size}px "Schibsted Grotesk", sans-serif`, options[options.length - 1], Math.max(1, Math.floor(room / step))) };
+  }
+  ctx.fillStyle = INK;
+  ctx.font = `400 ${chosen.size}px "Schibsted Grotesk", sans-serif`;
+  for (const l of chosen.lines) {
+    ctx.fillText(l, x, y + chosen.size);
+    y += chosen.step;
+  }
 }
 
 export function download(filename, blob) {

@@ -329,7 +329,7 @@ table.hw td:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; 
 .prose p, .prose li { margin: 0 0 12px; }
 .prose ul { padding-left: 1.2em; margin: 0 0 12px; }
 .prose em { font-style: italic; }
-@media (max-width: 1000px) { .msec { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .msec { grid-template-columns: minmax(0, 1fr); } }
 .legend-scale { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .legend-ends { font-size: 14px; }
 .amber-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--amber); margin-right: 4px; }
@@ -343,3 +343,64 @@ table.hw td:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; 
 .tablecap { font-size: 14px; color: var(--ink2); margin: 14px 0 8px; max-width: 70ch; }
 .table-host .tablecap { margin-top: 0; }
 table.hw caption.sr { position: absolute; }
+
+/* ---- first screen: the saved dial ---- */
+body[data-state="home"] .finder { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); grid-template-rows: auto 1fr; grid-template-areas: "intro dial" "form dial"; align-items: start; padding-top: 28px; padding-bottom: 20px; }
+body[data-state="home"] .finder-intro { grid-area: intro; }
+body[data-state="home"] .finder-form { grid-area: form; }
+body[data-state="home"] .home-dial { grid-area: dial; }
+.home-dial { margin: 0; min-width: 0; }
+.home-dial:empty, body:not([data-state="home"]) .home-dial { display: none; }
+.home-dial .dial-host { max-width: 480px; }
+.home-say { max-width: 480px; margin-top: 10px; }
+.home-say .finding { font-size: 17px; margin-bottom: 4px; }
+.home-say .actions { margin-top: 10px; }
+
+/* ---- the survey ---- */
+.survey { padding: 8px 0 28px; }
+.survey > h2, .survey > p { max-width: 74ch; }
+.survey-line { max-width: 34ch; margin-bottom: 10px; font-size: clamp(24px, 2.8vw, 32px); }
+.survey-note { color: var(--ink2); font-size: 15px; margin: 0; max-width: 70ch; }
+#survey-table { max-width: none; }
+table.survey th, table.survey td { font-size: 14.5px; white-space: nowrap; }
+table.survey .sub { display: block; color: var(--ink2); font-weight: 400; font-size: 13px; }
+.sortbtn, .linkbtn { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sortbtn { text-decoration: none; border-bottom: 1px dotted var(--ink2); }
+.sortbtn:hover, .linkbtn:hover { text-decoration-thickness: 2px; }
+th[aria-sort="ascending"] .sortbtn, th[aria-sort="descending"] .sortbtn { border-bottom: 2px solid var(--ink); }
+.sortbtn:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--r4); outline-offset: 2px; }
+td.res-keeps { font-weight: 600; }
+td.res-short { color: var(--ink2); }
+
+/* ---- short-history and flagged pools ---- */
+.pick-short { display: block; font-size: 14px; color: var(--ink); border-left: 3px solid var(--r2); padding-left: 8px; margin-top: 4px; }
+.pick.short .pick-name { font-weight: 500; }
+.res-flag { grid-column: 1 / -1; font-size: 14px; border-left: 3px solid var(--r5); padding-left: 8px; margin-top: 2px; color: var(--ink); }
+
+/* ---- progress while the history loads ---- */
+.steps { list-style: none; margin: 18px 0 10px; padding: 0; display: grid; gap: 6px; font-size: 16px; }
+.steps li { display: flex; gap: 10px; align-items: center; color: var(--ink2); }
+.steps li::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--ink2); border-radius: 50%; flex: none; }
+.steps li[data-state="done"] { color: var(--ink); }
+.steps li[data-state="done"]::before { background: var(--r4); border-color: var(--r4); }
+.steps li[data-state="now"] { color: var(--ink); font-weight: 600; }
+.steps li[data-state="now"]::before { border-color: var(--amber); background: var(--amber); animation: pulse 1.2s ease-in-out infinite; }
+.bar { height: 6px; background: var(--skeleton); max-width: 420px; }
+.bar span { display: block; height: 100%; width: 0; background: var(--r4); transition: width 0.4s ease-out; }
+
+/* ---- earlier against later weeks ---- */
+.oos { border-left: 3px solid var(--r3); padding-left: 10px; }
+.oos.cautious { border-left-color: var(--amber); }
+.oos-chart { margin-top: 10px; }
+
+@media (max-width: 1000px) {
+  body[data-state="home"] .finder { grid-template-columns: 1fr; grid-template-areas: "intro" "form" "dial"; }
+  .home-dial .dial-host, .home-say { max-width: 560px; }
+}
+
+/* ---- My week ---- */
+.weekpage .finder { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: end; }
+.weekpage .finder-intro { display: block; }
+table.wk .sub { display: block; color: var(--ink2); font-size: 13px; }
+table.wk td, table.wk th { font-size: 15px; }
+@media (max-width: 1000px) { .weekpage .finder { grid-template-columns: 1fr; } }

@@ -82,3 +82,19 @@ export function offsetMinutes(tsSec, zone) {
   const asUtc = Date.UTC(p.y, p.m - 1, p.d, p.hour, p.minute) / 60000;
   return Math.round(asUtc - Math.floor(tsSec / 60));
 }
+
+// Some browsers still report the old names for a few zones. Show the current name; both work in Intl.
+const CURRENT_ZONE_NAME = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'Pacific/Truk': 'Pacific/Chuuk',
+};
+
+export function canonicalZone(zone) {
+  const z = CURRENT_ZONE_NAME[zone] || zone;
+  return z !== zone && isValidZone(z) ? z : zone;
+}

@@ -1,17 +1,22 @@
 // Witching Hour: page logic. State lives in the address bar (pool, measure, zone and a few settings),
 // the statistics live in ./lib, the markup builders in ./render.js and ./dial.js.
 
-import { ADDRESS_RE, DataError, extractAddress, getHistory, getPool, getTokenPools, searchPools, trendingPools } from './api.js';
+import { ADDRESS_RE, DataError, getHistory, getPool, getTokenPools, searchPools, trendingPools } from './api.js';
+import { checkQuery } from './lib/query.js';
+import { looksWrong, shortHistory, sortPools, sortTrending, ageDays, MIN_HISTORY_DAYS } from './lib/poolcheck.js';
+import { recencyCheck } from './lib/recency.js';
+import { surveySentence, surveyTableHtml, shortDate } from './survey.js';
+import { dialMarkup as homeDialMarkup } from './dial.js';
 import { buildObservations, MEASURES, silentShare } from './lib/hourweek.js';
-import { shuffleTest, DEFAULT_SHUFFLES } from './lib/shuffle.js';
-import { seedFromString } from './lib/stats.js';
-import { isValidZone, localParts, hourLabel } from './lib/time.js';
+import { DEFAULT_SHUFFLES } from './lib/shuffle.js';
+import { analyzeMeasure } from './lib/analyze.js';
+import { isValidZone, localParts, hourLabel, canonicalZone } from './lib/time.js';
 import { stopMap, pickStopDefault, STOP_OPTIONS, HOLD_OPTIONS } from './lib/stops.js';
 import { overnightMoves } from './lib/overnight.js';
 import { sessionShares } from './lib/sessions.js';
 import { quietestStretch } from './lib/planner.js';
 import { buildIcs } from './lib/ics.js';
-import { fmtUsd, fmtDays } from './lib/format.js';
+import { fmtUsd, fmtDays, fmtTimes } from './lib/format.js';
 import { DIAL, cellAt, cellPath } from './lib/geometry.js';
 import { RAMP, INK } from './lib/colors.js';
 import { dialMarkup, nowMarkup, cellStroke } from './dial.js';
@@ -21,8 +26,8 @@ import {
   calendarHtml,
   esc,
   exitHtml,
+  findingCandidates,
   findingHtml,
-  findingText,
   hourTableHtml,
   legendHtml,
   nightsHtml,
@@ -38,7 +43,7 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 const localZone = (() => {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    return canonicalZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   } catch {
     return 'UTC';
   }
@@ -124,6 +129,8 @@ function withTransition(fn) {
 
 function setBodyState(name) {
   document.body.dataset.state = name;
+  if (name === 'home') renderHomeDial();
+  else $('#home-dial').innerHTML = ''; // the page's own dial uses the same ids
   $('#home').hidden = name !== 'home';
   $('#loading').hidden = name !== 'loading';
   $('#problem').hidden = name !== 'problem';
@@ -143,6 +150,7 @@ function showProblem(title, text, retry) {
 function friendly(e) {
   if (e instanceof DataError) {
     if (e.code === 'not_found') return ['Nothing found at that address', 'No pool or token with that address was found on Solana. Check that it is a Solana address and that it is copied in full, or search by name instead.'];
+    if (e.code === 'bad_request') return ['That could not be looked up', 'The data service would not take that. Use letters and numbers for a name, or paste a Solana address in full.'];
     if (e.code === 'rate_limited') return ['The data service asked us to slow down', e.message];
     if (e.code === 'offline' || e.code === 'network') return ['No connection', e.message];
     return ['The data could not be loaded', e.message];
@@ -171,14 +179,12 @@ let workerSeq = 0;
 const pending = new Map();
 
 function runTests(obs, pool) {
-  const seeds = {};
-  for (const m of MEASURES) seeds[m] = seedFromString(pool + '|' + m);
-  const job = { obs, measures: MEASURES, seeds, shuffles: DEFAULT_SHUFFLES };
+  const job = { obs, measures: MEASURES, pool, shuffles: DEFAULT_SHUFFLES };
   const inline = () =>
     new Promise((resolve) =>
       setTimeout(() => {
         const results = {};
-        for (const m of MEASURES) results[m] = shuffleTest(obs, m, { shuffles: DEFAULT_SHUFFLES, seed: seeds[m] });
+        for (const m of MEASURES) results[m] = analyzeMeasure(obs, m, pool, { shuffles: DEFAULT_SHUFFLES, profiles: true });
         resolve(results);
       }, 20),
     );
@@ -229,9 +235,17 @@ function ensureTests() {
 
 // ---------------------------------------------------------------- loading a pool
 
-function setLoadingText(t) {
-  $('#loading-text').textContent = t;
+const STEPS = ['lookup', 'candles', 'draw'];
+/** step: which of the three is under way; frac: how far along the whole load is (0 to 1). */
+function setProgress(step, frac, text) {
+  const at = STEPS.indexOf(step);
+  $$('#steps li').forEach((li, i) => (li.dataset.state = i < at ? 'done' : i === at ? 'now' : 'todo'));
+  const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+  $('#bar-fill').style.width = pct + '%';
+  $('#bar').setAttribute('aria-valuenow', String(pct));
+  if (text) $('#loading-text').textContent = text;
 }
+const setLoadingText = (t) => ($('#loading-text').textContent = t);
 
 async function loadPool(address, { push = true } = {}) {
   const token = ++loadToken;
@@ -241,7 +255,7 @@ async function loadPool(address, { push = true } = {}) {
   hideMessage();
   $('#finder-results').innerHTML = '';
   setBodyState('loading');
-  setLoadingText('Looking the pool up.');
+  setProgress('lookup', 0.04, 'Looking the pool up.');
   $('#loading').setAttribute('aria-busy', 'true');
   try {
     let info;
@@ -252,7 +266,7 @@ async function loadPool(address, { push = true } = {}) {
       info = await getPool(address, { signal });
     } catch (e) {
       if (!(e instanceof DataError) || e.code !== 'not_found') throw e;
-      setLoadingText('That is not a pool address. Looking for the token’s pools.');
+      setProgress('lookup', 0.08, 'That is not a pool address. Looking for the token’s pools.');
       const pools = await getTokenPools(address, { signal });
       if (!pools.length) throw e;
       info = pools[0];
@@ -261,10 +275,10 @@ async function loadPool(address, { push = true } = {}) {
       fromToken = true;
     }
     if (token !== loadToken) return;
-    setLoadingText(`Fetching hourly candles for ${info.name}.`);
+    setProgress('candles', 0.15, `Fetching hourly candles for ${info.name}.`);
     const hist = await getHistory(info.address, {
       signal,
-      onProgress: ({ candles }) => token === loadToken && setLoadingText(`Fetching hourly candles for ${info.name}: ${candles.toLocaleString('en-US')} so far.`),
+      onProgress: ({ candles }) => token === loadToken && setProgress('candles', 0.15 + 0.7 * Math.min(1, candles / 5000), `Fetching hourly candles for ${info.name}: ${candles.toLocaleString('en-US')} so far.`),
       onWait: (s) => token === loadToken && setLoadingText(`The data service is busy. Waiting ${s} seconds, then continuing.`),
     });
     if (token !== loadToken) return;
@@ -274,6 +288,7 @@ async function loadPool(address, { push = true } = {}) {
       writeUrl(false);
       return;
     }
+    setProgress('draw', 0.92, 'Drawing the dial.');
     data = { info, candles: hist.candles, source: hist.source, alts, fromToken, tokenCount, tokenAddress: fromToken ? address : null };
     obsCache.clear();
     state.pool = info.address;
@@ -330,53 +345,125 @@ function showMessage(text, bad = false) {
 const hideMessage = () => showMessage('');
 
 async function handleQuery(q) {
-  const text = q.trim();
   $('#finder-results').innerHTML = '';
-  if (!text) {
-    showMessage('Paste a Solana pool or token address, or type a name such as bonk.', true);
+  const c = checkQuery(q);
+  if (c.kind === 'bad') {
+    showMessage(c.message, true);
     return;
   }
-  const addr = extractAddress(text);
-  if (addr) return loadPool(addr);
-  if (text.length < 2) {
-    showMessage('Type at least two letters, or paste an address.', true);
-    return;
-  }
+  if (c.kind === 'address') return loadPool(c.address);
+  const text = c.text;
   showMessage('Searching.');
   try {
-    let list = await searchPools(text);
-    list = list.sort((a, b) => (b.volume24 || 0) - (a.volume24 || 0)).slice(0, 8);
+    const list = sortPools(await searchPools(text)).slice(0, 8);
     if (!list.length) {
       showMessage(`No Solana pool matched “${text}”. Check the spelling, try the ticker, or paste an address.`, true);
       return;
     }
     if (list.length === 1) return loadPool(list[0].address);
-    showMessage(`${list.length} pools match. Pick one, busiest first.`);
+    const odd = list.filter((p) => looksWrong(p)).length;
+    showMessage(`${list.length} pools match. Pick one, busiest first.${odd ? ` ${odd === 1 ? 'One looks' : odd + ' look'} wrong and ${odd === 1 ? 'is' : 'are'} listed last.` : ''}`);
     $('#finder-results').innerHTML = list.map(poolRow).join('');
   } catch (e) {
     showMessage(friendly(e)[1], true);
   }
 }
 
+const whenOpened = (p) => (p.createdAt ? `opened ${new Date(p.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : '');
+
 function poolRow(p) {
-  const bits = [p.dex, Number.isFinite(p.reserveUsd) ? `liquidity ${fmtUsd(p.reserveUsd)}` : '', p.createdAt ? `opened ${new Date(p.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : ''].filter(Boolean);
-  return `<li><button type="button" data-pool="${esc(p.address)}"><span class="res-name">${esc(p.name)}</span><span class="res-vol">${Number.isFinite(p.volume24) ? fmtUsd(p.volume24) + ' today' : ''}</span><span class="res-meta">${esc(bits.join(', '))}</span></button></li>`;
+  const bits = [p.dex, Number.isFinite(p.reserveUsd) ? `liquidity ${fmtUsd(p.reserveUsd)}` : '', whenOpened(p)].filter(Boolean);
+  const flags = [];
+  if (looksWrong(p)) flags.push(`Looks wrong: ${fmtUsd(p.reserveUsd)} of liquidity next to ${fmtUsd(p.volume24 || 0)} traded in a day is not a real market.`);
+  if (shortHistory(p)) flags.push(`Under ${MIN_HISTORY_DAYS / 7} weeks old: no verdict yet.`);
+  return `<li><button type="button" data-pool="${esc(p.address)}"><span class="res-name">${esc(p.name)}</span><span class="res-vol">${Number.isFinite(p.volume24) ? fmtUsd(p.volume24) + ' today' : ''}</span><span class="res-meta">${esc(bits.join(', '))}</span>${flags.map((f) => `<span class="res-flag">${esc(f)}</span>`).join('')}</button></li>`;
 }
 
 async function loadTrending() {
   const ul = $('#trending');
   try {
-    const list = (await trendingPools()).slice(0, 8);
-    if (!list.length) throw new Error('empty');
+    const all = sortTrending(await trendingPools());
+    if (!all.length) throw new Error('empty');
+    const old = all.filter((p) => !shortHistory(p));
+    const young = all.filter((p) => shortHistory(p));
+    const list = [...old.slice(0, 6), ...young.slice(0, old.length >= 6 ? 3 : 9 - Math.min(6, old.length))];
     ul.innerHTML = list
-      .map(
-        (p) =>
-          `<li><button type="button" class="pick" data-pool="${esc(p.address)}"><span class="pick-name">${esc(p.name)}</span><span class="pick-note">${esc([p.dex, Number.isFinite(p.volume24) ? fmtUsd(p.volume24) + ' traded in 24 hours' : ''].filter(Boolean).join(', '))}</span></button></li>`,
-      )
+      .map((p) => {
+        const days = ageDays(p);
+        const note = [p.dex, Number.isFinite(p.volume24) ? fmtUsd(p.volume24) + ' traded in 24 hours' : ''].filter(Boolean).join(', ');
+        const mark = shortHistory(p) ? `<span class="pick-short">${Number.isFinite(days) && days >= 1 ? Math.floor(days) + (Math.floor(days) === 1 ? ' day' : ' days') + ' old' : 'Opened today'}: under ${MIN_HISTORY_DAYS / 7} weeks of history, so no verdict yet.</span>` : '';
+        return `<li><button type="button" class="pick${mark ? ' short' : ''}" data-pool="${esc(p.address)}"><span class="pick-name">${esc(p.name)}</span><span class="pick-note">${esc(note)}</span>${mark}</button></li>`;
+      })
       .join('');
   } catch (e) {
     ul.innerHTML = `<li><p class="hint">Trending pools could not be loaded right now. Search above, or use one of the three pools beside this list.</p></li>`;
   }
+}
+
+// ---------------------------------------------------------------- first screen: the saved dial and the survey
+
+let homeData = null;
+let surveyData = null;
+let surveySort = { key: 'rank', dir: 1 };
+
+async function loadStatic(name) {
+  try {
+    const r = await fetch(`/data/${name}.json`, { headers: { accept: 'application/json' } });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderHomeDial() {
+  const host = $('#home-dial');
+  if (!homeData) {
+    host.innerHTML = '';
+    return;
+  }
+  const h = homeData;
+  const now = nowParts('UTC');
+  const first = new Date(h.first * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const last = new Date(h.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const label = `Traded volume by hour of the week for ${h.pool.name}, UTC, saved data. Midnight at the top, Monday innermost. Open the pool for the full view.`;
+  host.innerHTML =
+    `<div class="dial-host">${homeDialMarkup(h.cells, { now, label })}</div>` +
+    `<figcaption class="home-say"><p class="finding">${h.finding}</p>` +
+    `<p class="actions"><button type="button" class="btn" data-pool="${esc(h.pool.address)}">Open ${esc(h.pool.name)}</button></p>` +
+    `<p class="caption">${esc(h.pool.name)}${h.pool.dex ? ' on ' + esc(h.pool.dex) : ''}, traded volume, UTC, ${esc(first)} to ${esc(last)}. Saved ${esc(shortDate(h.runDate))}; opening the pool loads it live in your time zone. <a href="https://www.coingecko.com/en/api" rel="noopener">Data by CoinGecko API</a></p></figcaption>`;
+  $('#dial')?.removeAttribute('tabindex');
+}
+
+function renderSurvey() {
+  const box = $('#survey');
+  if (!surveyData) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  $('#survey-line').textContent = surveySentence(surveyData);
+  const sel = surveyData.selection;
+  $('#survey-note').textContent = `Each pool got the shuffle test and the earlier-against-later-weeks check on its volume, with fixed seeds, and the pools are judged together with the same 10% false discovery control the dial uses for hours. The list is the busiest by 24-hour volume among ${sel.candidates} pools found through CoinGecko's trending list, name search and token pools; it is not a census of Solana.`;
+  if (!$('#survey-table').hidden) $('#survey-table').innerHTML = surveyTableHtml(surveyData, surveySort);
+}
+
+function bindSurvey() {
+  $('#survey-toggle').addEventListener('click', () => {
+    const box = $('#survey-table');
+    const open = box.hidden;
+    box.hidden = !open;
+    $('#survey-toggle').setAttribute('aria-expanded', String(open));
+    $('#survey-toggle').textContent = open ? 'Hide the table' : 'Show the table';
+    if (open) box.innerHTML = surveyTableHtml(surveyData, surveySort);
+  });
+  $('#survey-table').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sort]');
+    if (!b) return;
+    const key = b.dataset.sort;
+    surveySort = surveySort.key === key ? { key, dir: -surveySort.dir } : { key, dir: 1 };
+    $('#survey-table').innerHTML = surveyTableHtml(surveyData, surveySort);
+    $(`#survey-table button[data-sort="${key}"]`)?.focus();
+  });
 }
 
 // ---------------------------------------------------------------- controls
@@ -781,8 +868,24 @@ function renderNotices() {
   if (obs.stale) {
     notes.push(`This pool has not traded since ${new Date(obs.tEnd * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. The history ends there, so the picture shows how it traded while it was alive.`);
   }
-  if (obs.spanDays < 28) {
-    notes.push(`This pool's hourly history covers ${fmtDays(obs.spanDays)}. Each hour of the week rests on very few past weeks, so treat every cell with care; below 4 full weeks the page gives no verdict.`);
+  if (obs.weeksFull < 4) {
+    const left = Math.max(1, Math.ceil(28 - obs.spanDays));
+    const opened = ageDays(data.info);
+    notes.push(
+      `Why there is no verdict: ${esc(data.info.name)} has ${obs.tradedHours.toLocaleString('en-US')} hourly ${obs.tradedHours === 1 ? 'candle' : 'candles'} on record, ${obs.spanDays < 1 ? 'less than a day' : fmtDays(obs.spanDays)} of history${Number.isFinite(opened) && opened >= 1 ? ` (the pool opened ${Math.floor(opened)} ${Math.floor(opened) === 1 ? 'day' : 'days'} ago)` : ''}. A weekly pattern needs at least 4 full weeks, because each hour of the week has to stand on several past weeks, and with fewer a quiet night could be a single quiet night. So the dial shows what exists and nothing is marked solid. If it keeps trading, it will have 4 full weeks in about ${left} ${left === 1 ? 'day' : 'days'}.`,
+    );
+  }
+  if (looksWrong(data.info)) {
+    notes.push(`The liquidity listed for this pool, ${fmtUsd(data.info.reserveUsd)}, is far out of line with the ${fmtUsd(data.info.volume24 || 0)} it traded in the last 24 hours. That does not look like a real market, so treat the figures here with care.`);
+  }
+  const rec = recencyCheck(obs);
+  if (rec?.flag) {
+    const m = rec.typicalDay > 0 ? (rec.flag === 'busier' ? fmtTimes(rec.ratio) : fmtTimes(1 / rec.ratio)) : '';
+    notes.push(
+      rec.typicalDay > 0
+        ? `The last 24 hours do not look like the history. This pool traded ${fmtUsd(rec.last24)} in them, against ${fmtUsd(rec.typicalDay)} on a typical day over the ${rec.priorDays} days before: ${m} ${rec.flag === 'busier' ? 'more' : 'less'}. The patterns on this page describe the history, not today.`
+        : `The last 24 hours do not look like the history. This pool traded ${fmtUsd(rec.last24)} in them, and on a typical day before that it did not trade at all. The patterns on this page describe the history, not today.`,
+    );
   }
   const silent = silentShare(obs);
   if (silent > 0.25) {
@@ -799,13 +902,12 @@ async function renderShare() {
   try {
     const cells = currentCells();
     const test = cur.tests ? cur.tests[state.m] : null;
-    const sentence = findingText(cur.obs, state.m, test);
-    const first = sentence.split(/(?<=[.!?])\s+(?=[A-Z])/)[0] || sentence;
+    const candidates = findingCandidates(cur.obs, state.m, test);
     await drawShareCard($('#share-canvas'), cells, {
       title: data.info.name,
       center: String(data.info.baseSymbol || '').slice(0, 10),
       subtitle: `${MEASURE[state.m].name}, by hour of the week, ${zoneLabel(cur.zone)}`,
-      sentence: first,
+      candidates,
     });
   } catch {
     $('#share-msg').textContent = 'The image preview could not be drawn in this browser.';
@@ -868,10 +970,17 @@ setInterval(() => {
 function init() {
   readUrl();
   bindControls();
+  bindSurvey();
   loadTrending();
   syncControls();
   if (state.pool) loadPool(state.pool, { push: false });
   else setBodyState('home');
+  Promise.all([loadStatic('home'), loadStatic('survey')]).then(([h, sv]) => {
+    homeData = h;
+    surveyData = sv;
+    renderSurvey();
+    if (document.body.dataset.state === 'home') renderHomeDial();
+  });
 }
 
 init();

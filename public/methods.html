@@ -18,6 +18,7 @@
     <a class="wordmark" href="/">Witching Hour</a>
     <nav class="topnav" aria-label="Pages">
       <a href="/">The tool</a>
+      <a href="/week">My week</a>
       <a href="/methods" aria-current="page">Methods</a>
     </nav>
   </div>
@@ -33,11 +34,15 @@
       <a href="#measures">The three measures</a>
       <a href="#shuffle">The shuffle test</a>
       <a href="#cells">Single hours and the 168 looks</a>
+      <a href="#holdout">Earlier against later weeks</a>
+      <a href="#recency">The last 24 hours</a>
       <a href="#planner">Exit planner</a>
       <a href="#stopmap">Stop map</a>
       <a href="#sessions">Sessions</a>
       <a href="#overnight">Overnight</a>
       <a href="#calendar">Calendar file</a>
+      <a href="#survey">The survey</a>
+      <a href="#week">My week</a>
       <a href="#limits">What it cannot say</a>
       <a href="#sources">Sources</a>
     </nav>
@@ -51,11 +56,12 @@
         <caption>The CoinGecko paths the site uses</caption>
         <thead><tr><th scope="col">Path (under /onchain)</th><th scope="col">Used for</th></tr></thead>
         <tbody>
-          <tr><th scope="row">/networks/solana/pools/{pool}/ohlcv/hour</th><td>The hourly candles: time, open, high, low, close, volume in US dollars. Up to 1,000 per call; the server pages back with <em>before_timestamp</em> and returns the whole history in one answer (about 228 days, up to about 5,500 candles).</td></tr>
+          <tr><th scope="row">/networks/solana/pools/{pool}/ohlcv/hour</th><td>The hourly candles: time, open, high, low, close, volume in US dollars. Up to 1,000 per call; the server pages back with <em>before_timestamp</em> and returns the whole history (about 228 days, up to about 5,500 candles), in pieces of a few pages when the page wants to show its progress.</td></tr>
           <tr><th scope="row">/networks/solana/pools/{pool}?include=base_token,quote_token,dex</th><td>The pool's name, exchange, creation date, liquidity and 24-hour volume.</td></tr>
           <tr><th scope="row">/networks/solana/tokens/{token}/pools?sort=h24_volume_usd_desc</th><td>For a token address: its pools, busiest first. The page uses the busiest one and says so.</td></tr>
           <tr><th scope="row">/search/pools?query=&amp;network=solana</th><td>Search by name.</td></tr>
-          <tr><th scope="row">/networks/solana/trending_pools</th><td>The pools listed on the first screen.</td></tr>
+          <tr><th scope="row">/networks/solana/trending_pools</th><td>The pools listed on the first screen, and the starting list of the survey.</td></tr>
+          <tr><th scope="row">/networks/solana/tokens/multi/{tokens}</th><td>Only for My week: the US dollar price of up to 30 tokens at a time, so a wallet's holdings can be valued. Called by the server, never by the browser.</td></tr>
         </tbody>
       </table></div>
       <p>A candle for an hour in which nobody traded does not exist in the data. The tool keeps those hours: they count as <strong>zero volume</strong>, and they are left out of the range and wick figures, because a candle with no trades has no range.</p>
@@ -93,7 +99,7 @@
       <p><strong>The p-value.</strong> Count how many of the shuffles had a gap at least as large as the real one, call it <em>k</em>. The p-value is (k + 1) / (1,000 + 1). Adding one is deliberate: with a finite number of shuffles you can never claim a chance of exactly zero. If k is 0 the page says &ldquo;a gap this large showed up in none of 1,000 shuffles&rdquo;. If k is 7 it says &ldquo;in fewer than 1 in 100 shuffles (7 of 1,000)&rdquo;.</p>
       <p><strong>The verdict.</strong> p below 0.01: <em>real</em>. Below 0.05: <em>probably real</em>. Otherwise: <em>could be luck</em>. These are conventions, not laws; the counts are shown so you can judge for yourself.</p>
       <p><strong>Reproducible.</strong> The shuffles use a seeded random generator (mulberry32). The seed comes from the pool address and the measure, so the same pool gives the same answer every time and on every machine.</p>
-      <p><strong>Weeks needed.</strong> With fewer than 4 full weeks there are too few past weeks per hour. The page says there are not enough weeks to tell and shows no verdict. Pools only a few days old fall in this group.</p>
+      <p><strong>Weeks needed.</strong> With fewer than 4 full weeks there are too few past weeks per hour. The page says there are not enough weeks to tell and shows no verdict. Pools only a few days old fall in this group, and the page then says how many hourly candles exist, how long the pool has been open, and when it will have 4 weeks.</p>
     </div>
   </section>
 
@@ -106,6 +112,26 @@
       <p><strong>Reliably thin.</strong> A solid hour that stands out on the low side is drawn with a firm dark outline, because for a trader holding through the night the thin hours are the ones that matter, and a pale solid cell next to pale hatched cells cannot otherwise be told apart. When such a stretch exists, the sentence beside the dial names it first.</p>
       <p><strong>The stricter count.</strong> The numbers table also shows how many hours stand out under the stricter max-statistic method of Westfall and Young: for each shuffle, record the largest absolute z-score of any hour, and let an hour stand out only if its own beats that in 95% of shuffles. That keeps the chance of marking <em>any</em> luck hour at 5%, and it usually marks far fewer hours.</p>
       <p><strong>A note on what "stands out" means.</strong> Each hour is compared with what an average hour looks like after shuffling. A pool with a very thin night therefore pulls that average down, and ordinary hours can then look slightly busy by comparison. The overall verdict does not depend on this: it is the gap test above, and it is not changed by how single hours are marked. The test is tested on synthetic data with a planted pattern (found, in both directions) and on pure noise (flagged no more often than the stated rate).</p>
+    </div>
+  </section>
+
+  <section id="holdout" class="msec">
+    <h2 class="h2">Earlier against later weeks</h2>
+    <div class="prose">
+      <p>The shuffle test says whether the pattern over the whole history is bigger than luck. It cannot say whether the pattern is still there. A pool can have a clear weekly rhythm in its first months and lose it later, and the whole-history test would still call it real. So the page asks a second question, on weeks the pattern was not found in.</p>
+      <p><strong>The split.</strong> The weeks are cut in time at the Monday nearest the middle of the history. The earlier part is where the pattern is found; the later part is where it is looked for again. Each part needs at least 4 full weeks, so the check needs 8 full weeks in all. With fewer, the page says so and shows no verdict for this check.</p>
+      <p><strong>The statistic.</strong> For each part, build the same 168-cell picture as the dial: the median of the measure in each hour of the week. Then take the Spearman rank correlation between the two pictures, over the hours that have a median in both. It runs from -1 to 1. It asks only whether the hours that rank high in the earlier weeks also rank high in the later ones, so it does not care that a pool grew or shrank overall. A value near 0 means the later weeks do not follow the earlier ones.</p>
+      <p><strong>The threshold.</strong> If the hour of the week meant nothing, the hours of each later week could be dealt out again at random. So the later weeks are shuffled inside each week, 1,000 times, the later picture is rebuilt, and its correlation with the fixed earlier picture is recorded. The page says the pattern <em>held</em> when the real correlation is above zero and at most 5 in 100 of the shuffles reached it (p = (k + 1) / 1,001, one-sided). The threshold shown is the 95th percentile of the shuffled correlations. Pure noise therefore passes about 1 time in 20, and the tests check that on synthetic series; a pattern planted in every week passes nearly every time, and a pattern planted only in the earlier weeks does not.</p>
+      <p><strong>When the two checks disagree.</strong> If the shuffle test says real and the later weeks did not follow, the page says the pattern is unproven and takes the cautious reading. If the shuffle test says luck and the later weeks did follow, the page also takes the cautious reading, which is luck, until more weeks come in. Only when both agree does it say a pattern is real and held. The seeds come from the pool address and the measure, so every figure is the same on every run.</p>
+      <p>This is a check on one split, not a forecast. It uses weeks that exist; it does not say what next week will look like.</p>
+    </div>
+  </section>
+
+  <section id="recency" class="msec">
+    <h2 class="h2">The last 24 hours</h2>
+    <div class="prose">
+      <p>A pattern built on 200 days says little about a day that looks nothing like them. The page adds one sentence when the last 24 complete hours are at least 3 times as busy as, or at most a third as busy as, a typical day before them, and gives both amounts. A typical day is the median of all the 24-hour blocks counted back from the last complete hour, leaving out the latest block; at least 7 earlier days are needed. Nothing is shown for a pool that has stopped trading.</p>
+      <p>The same notice appears for a pool whose listed liquidity is more than 50 times what it traded in a day (and above $1 million), or above $100 million in a pool opened within the last year. Those figures cannot both be real. Search puts such pools last and marks them, and the trending list marks pools under 4 weeks old and lists them after the older ones.</p>
     </div>
   </section>
 
@@ -162,6 +188,28 @@
     </div>
   </section>
 
+  <section id="survey" class="msec">
+    <h2 class="h2">The survey</h2>
+    <div class="prose">
+      <p>The first screen counts how many of the busiest Solana pools keep a weekly clock. The script is <code>study/survey.mjs</code>; it needs the API key in the environment and writes <code>public/data/survey.json</code>.</p>
+      <p><strong>Which pools.</strong> The list starts from the pools CoinGecko lists as trending (24 hours, five pages), the pools of ten large tokens, and the results of sixteen name searches, all through the paths in the table above. Pools whose liquidity looks wrong (see the last 24 hours) are dropped, no more than 3 pools of one base token are kept, and the busiest 80 by 24-hour volume are taken. It is therefore the busiest among the pools those three routes find, not every pool on Solana, and a pool the routes miss is not counted. Half of such a list can be days old, because new launches trade a lot.</p>
+      <p><strong>What is run.</strong> For each pool, the history is fetched as the page fetches it, fixed to one moment (UTC, the hour the run started), and both tests are run on volume, range and wick with the seeds the page uses. The headline is volume, because it is the measure of the first dial. A pool counts as <em>keeping a weekly clock</em> only if both tests pass. A pool with fewer than 8 full weeks cannot be given both tests and is counted as <em>too little history</em>, not as failing.</p>
+      <p><strong>Many pools at once.</strong> Testing 80 pools invites the same trap as testing 168 hours: some will pass by luck. The same Benjamini-Hochberg false discovery control the page uses for hours is applied across the pools that could be tested, at 10%, separately to the shuffle p-values and to the later-weeks p-values. A pool passes only if it is marked in both families, so about one in ten of the passes may still be luck. The range and wick columns are judged the same way, and are not part of the headline.</p>
+      <p><strong>Limits.</strong> This is one run on one day. Volume is what the data provider reports and includes whatever wash trading it does not filter. Many pools reach the lowest p-value that 1,000 shuffles can give (0.001), so their p-values cannot be ranked against each other. Keeping a clock says the volume has a weekly rhythm; it does not say the pool is safe or risky. The raw responses are kept in <code>study/.cache</code> (not published), so the run can be repeated from them without calling the service again and gives the same numbers.</p>
+    </div>
+  </section>
+
+  <section id="week" class="msec">
+    <h2 class="h2">My week</h2>
+    <div class="prose">
+      <p>The page <a href="/week">My week</a> takes a public wallet address and shows when most of what the wallet holds is thin. It never asks for a key or a seed phrase and refuses anything that looks like one before sending it anywhere.</p>
+      <p><strong>What is read from Solana.</strong> The server asks a public Solana RPC node for the wallet's SOL balance and its token accounts (both token programs). Those are the only two calls. They are public data. The address is checked as base58, limited to 8 requests a minute per visitor, kept in memory for 30 seconds at most in hashed form, and never logged or sent back.</p>
+      <p><strong>What is priced.</strong> The first 90 token accounts are priced through CoinGecko's on-chain token prices, 30 at a time (a wallet with more is flagged, and the page says only the first 90 were priced). A token with no price is listed as having none. Stablecoins (USDC, USDT, PYUSD) are listed and left out. Holdings under $1 are skipped. The largest 5 of the rest are analysed.</p>
+      <p><strong>The combined week.</strong> Each analysed token is taken in the pool with the most volume in the last 24 hours, by traded volume, in your time zone. A token needs 4 full weeks of history, or it is listed as having too little. For each hour of the week, a token's hour is <em>thin</em> when its median volume there is at most half of the median of its own 168 cells, or when the shuffle test marked it reliably low. The cell of the combined dial is the share of the analysed value that is in a thin hour, each token counted by its dollar value. It is drawn solid, with the dark outline, only when tokens worth at least half the value have that hour as reliably thin by the shuffle test; otherwise it is hatched, because it could be luck. The sentence names the three hours of the day with the highest average share. Each token's row shows its own real-or-luck result and its check on later weeks.</p>
+      <p><strong>Limits.</strong> It covers only what could be priced and had a pool, and the page says how much of the value that is. A wallet's holdings in a lending protocol, a stake account or an LP position are not token accounts it can see. A wallet that moves its tokens between the time of reading and the time you look is not followed. A thin pool is not a bad one: the page says when the pool is thin, not whether to hold.</p>
+    </div>
+  </section>
+
   <section id="limits" class="msec">
     <h2 class="h2">What the tool cannot say</h2>
     <div class="prose">
@@ -171,7 +219,7 @@
         <li><strong>Candles hide the order inside the hour.</strong> An hour with a 6% range may have moved evenly or in a single trade. The wick figures use the lowest trade of the hour, which on a thin pool can be one print.</li>
         <li><strong>Medians are typical, not worst.</strong> A typical hour is not a bad hour. The stop map and the overnight view are there for the bad ones.</li>
         <li><strong>Volume is what the provider reports.</strong> It can include bot and wash trading that no hourly figure can separate from real interest.</li>
-        <li><strong>Limited history.</strong> About 228 days (180 on the free public service). Younger pools have less, and below 4 full weeks there is no verdict.</li>
+        <li><strong>Limited history.</strong> About 228 days (180 on the free public service). Younger pools have less, below 4 full weeks there is no verdict, and the earlier-against-later check needs 8.</li>
         <li><strong>Only the pool you see.</strong> A token can trade in many pools; the page uses one, and says which.</li>
         <li><strong>Not advice.</strong> The page describes what happened. It never says what to do.</li>
       </ul>
@@ -183,6 +231,8 @@
     <div class="prose">
       <ul>
         <li><a href="https://docs.coingecko.com/reference/pool-ohlcv-contract-address" rel="noopener">CoinGecko API documentation</a>, on-chain endpoints. Data by CoinGecko API.</li>
+        <li>Spearman, C. (1904). The proof and measurement of association between two things. <em>American Journal of Psychology</em>, 15(1). The rank correlation.</li>
+        <li>Benjamini, Y. and Hochberg, Y. (1995). Controlling the false discovery rate. <em>Journal of the Royal Statistical Society B</em>, 57(1).</li>
         <li>Westfall, P. H. and Young, S. S. (1993). <em>Resampling-Based Multiple Testing</em>. Wiley. The max-statistic correction.</li>
         <li>Phipson, B. and Smyth, G. K. (2010). Permutation p-values should never be zero. <em>Statistical Applications in Genetics and Molecular Biology</em>, 9(1). The (k + 1) / (N + 1) rule.</li>
         <li>RFC 5545, Internet Calendaring and Scheduling Core Object Specification (iCalendar).</li>

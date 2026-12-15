@@ -206,6 +206,32 @@ test('history: a rate limit on a later page returns what it has, with a cursor t
   );
 });
 
+test('history: with pages=2 the call stops after two pages and hands back a cursor, then the next call finishes', async () => {
+  process.env.COINGECKO_API_KEY = KEY;
+  const pool = POOL.slice(0, -1) + 'p';
+  const t0 = 1_800_000_000;
+  await withFetch(
+    (url, _o, n) => {
+      const before = Number(new URL(url).searchParams.get('before_timestamp'));
+      if (n <= 2) return ok({ data: { attributes: { ohlcv_list: candleRows(1000, before === t0 || n === 1 ? t0 : before - 3600) } } });
+      return ok({ data: { attributes: { ohlcv_list: candleRows(300, before - 3600) } } });
+    },
+    async (calls) => {
+      const a = await call(history, { pool, pages: '2' });
+      assert.equal(a.json.complete, false);
+      assert.equal(a.json.pages, 2);
+      assert.ok(Number.isInteger(a.json.cursor));
+      const b = await call(history, { pool, pages: '2', cursor: String(a.json.cursor) });
+      assert.equal(b.json.complete, true);
+      assert.equal(b.json.cursor, null);
+      assert.equal(calls.length, 3);
+    },
+  );
+  assert.equal((await call(history, { pool, pages: '0' })).res.statusCode, 400);
+  assert.equal((await call(history, { pool, pages: '8' })).res.statusCode, 400);
+  assert.equal((await call(history, { pool, pages: 'x' })).res.statusCode, 400);
+});
+
 test('history: bad address, bad cursor, unknown pool, first-page rate limit', async () => {
   process.env.COINGECKO_API_KEY = KEY;
   assert.equal((await call(history, { pool: 'abc' })).res.statusCode, 400);

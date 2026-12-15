@@ -1,6 +1,7 @@
 // One request, the pool's whole hourly history. The server pages through CoinGecko so the browser makes a single call.
-// GET /api/history?pool=<address>[&cursor=<unix seconds>]
+// GET /api/history?pool=<address>[&cursor=<unix seconds>][&pages=<1 to 7>]
 //
+// With `pages` the call stops after that many pages and hands back a cursor, so the page can show progress between calls.
 // Each call works for at most about 7 seconds. If the history is not complete by then (slow public API, rate limits),
 // the answer carries `complete: false` and a `cursor`; the page asks again with that cursor and joins the pieces.
 
@@ -46,6 +47,14 @@ export default async function handler(req, res) {
     if (!Number.isInteger(cursor) || cursor < 1e9 || cursor > 4e9) return sendJson(res, 400, { error: 'bad_request', message: 'Bad cursor.' });
   }
 
+  let pageCap = MAX_PAGES;
+  let partial = false;
+  if (q.pages !== undefined) {
+    if (typeof q.pages !== 'string' || !/^[1-7]$/.test(q.pages)) return sendJson(res, 400, { error: 'bad_request', message: 'Bad page count.' });
+    pageCap = Number(q.pages);
+    partial = true;
+  }
+
   const wait = rateGuard(req, 'history', 20);
   if (wait) return sendJson(res, 429, { error: 'rate_limited', message: `Too many history requests from your connection. Wait ${wait} seconds and try again.`, retryAfter: wait });
 
@@ -62,7 +71,7 @@ export default async function handler(req, res) {
   let slowest = 0;
 
   try {
-    while (pages < MAX_PAGES) {
+    while (pages < pageCap) {
       if (pages > 0 && Date.now() - started + slowest * 1.3 > BUDGET_MS) {
         nextCursor = before;
         break;
@@ -92,7 +101,10 @@ export default async function handler(req, res) {
       }
       before = oldest;
     }
-    if (!complete && !nextCursor) complete = true; // reached the page cap: this is as far back as the site goes
+    if (!complete && !nextCursor) {
+      if (partial && pageCap < MAX_PAGES) nextCursor = before; // the caller asked for a few pages at a time: more may follow
+      else complete = true; // reached the page cap: this is as far back as the site goes
+    }
   } catch (e) {
     return sendError(res, e);
   }

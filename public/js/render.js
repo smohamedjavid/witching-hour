@@ -5,6 +5,7 @@ import { makeScale, RAMP } from './lib/colors.js';
 import { fmtUsd, fmtUsdFull, fmtPct, fmtTimes, fmtInt, fmtDays } from './lib/format.js';
 import { DAY_NAMES, DAY_SHORT, hourLabel, pad2 } from './lib/time.js';
 import { pWords } from './lib/shuffle.js';
+import { combine } from './lib/verdict.js';
 import { planExit, warningLevel, WARN_SHARE, isAwake, awakeHours } from './lib/planner.js';
 import { legendSvg, sampleCells } from './dial.js';
 import { esc } from './lib/esc.js';
@@ -106,8 +107,8 @@ export function realLowWindow(test) {
   return best && best.count >= 3 ? best : null;
 }
 
-/** The two sentences beside the dial. When a thin stretch is real, it comes first. */
-export function findingHtml(obs, measure, test) {
+/** The two parts of the finding, as HTML: what the hours look like, and what the tests say about it. When a thin stretch is real, it comes first. */
+export function findingParts(obs, measure, test) {
   const meta = MEASURE[measure];
   const hod = hourOfDayStats(obs, 'all');
   const w = extremeWindows(hod, measure, 3);
@@ -145,20 +146,50 @@ export function findingHtml(obs, measure, test) {
         : `The deepest dips under the open come between ${num(span(hi.start, 3))}, typically ${num(f(hi.value))} below it, and the shallowest between ${num(span(lo.start, 3))}, at ${num(f(lo.value))}.`;
     }
   }
-  let s2;
-  if (!test) s2 = 'The shuffle test is running.';
-  else if (test.status === 'insufficient') {
-    s2 = `With ${obs.weeksFull} full ${obs.weeksFull === 1 ? 'week' : 'weeks'} of history there are not enough weeks to tell a pattern from luck (the test needs 4), so there is no verdict.`;
-  } else if (test.verdict === 'real') s2 = `That is a real pattern, not luck. ${esc(pWords(test))}`;
-  else if (test.verdict === 'likely') s2 = `That is probably a real pattern. ${esc(pWords(test))}`;
-  else s2 = `That could be luck. ${esc(pWords(test))}`;
-  return `${s1} ${s2}`;
+  return [s1, verdictSentence(obs, test)];
 }
+
+export function findingHtml(obs, measure, test) {
+  return findingParts(obs, measure, test).join(' ');
+}
+
+const rho2 = (x) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(2);
+
+/** The second sentence of the finding: the shuffle verdict, and what the check on the later weeks adds or changes. */
+export function verdictSentence(obs, test) {
+  if (!test) return 'The shuffle test is running.';
+  if (test.status === 'insufficient') {
+    return `With ${obs.weeksFull} full ${obs.weeksFull === 1 ? 'week' : 'weeks'} of history there are not enough weeks to tell a pattern from luck (the test needs 4), so there is no verdict.`;
+  }
+  const c = combine(test, test.oos);
+  const oos = test.oos?.status === 'ok' ? test.oos : null;
+  const pw = esc(pWords(test));
+  const span = oos ? `the first ${oos.weeksEarly} weeks` : '';
+  const late = oos ? `the last ${oos.weeksLate} weeks` : '';
+  if (c.state === 'conflict-failed') {
+    return `The shuffle test calls that real over the whole history, but the pattern from ${span} did not hold in ${late} (rank correlation ${rho2(oos.rho)}). The two checks disagree, so read it as unproven. ${pw}`;
+  }
+  if (c.state === 'conflict-held') {
+    return `That could be luck. ${pw} The pattern from ${span} did hold in ${late} (rank correlation ${rho2(oos.rho)}), so the two checks disagree. Read it as luck until more weeks come in.`;
+  }
+  const tail = oos && !oos.flat ? (oos.held ? ` It held in ${late} too (rank correlation ${rho2(oos.rho)}).` : ` It did not hold in the later weeks either (rank correlation ${rho2(oos.rho)}).`) : '';
+  if (test.verdict === 'real') return `That is a real pattern, not luck. ${pw}${tail}`;
+  if (test.verdict === 'likely') return `That is probably a real pattern. ${pw}${tail}`;
+  return `That could be luck. ${pw}${tail}`;
+}
+
+const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+const firstSentence = (t) => t.split(/(?<=[.!?])\s+(?=[A-Z])/)[0] || t;
 
 /** The finding as plain text (used on the share card). */
 export function findingText(obs, measure, test) {
-  const el = findingHtml(obs, measure, test);
-  return el.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+  return plain(findingHtml(obs, measure, test));
+}
+
+/** Versions of the finding for the share card, fullest first. The verdict stays in every one. */
+export function findingCandidates(obs, measure, test) {
+  const [a, b] = findingParts(obs, measure, test).map(plain);
+  return [...new Set([`${a} ${b}`, `${firstSentence(a)} ${b}`, `${firstSentence(a)} ${firstSentence(b)}`])];
 }
 
 export function legendHtml(measure) {
@@ -252,6 +283,46 @@ function histSvg(res, meta) {
   return s;
 }
 
+function oosCell(o) {
+  if (!o || o.status !== 'ok') return 'needs 8 weeks';
+  if (o.flat) return 'no variation';
+  return `${o.held ? 'held' : 'did not hold'}, ${rho2(o.rho)} (p ${o.p < 0.001 ? '0.001' : o.p.toFixed(3)})`;
+}
+
+function ranksOf(a) {
+  const idx = a.map((v, i) => i).sort((x, y) => a[x] - a[y]);
+  const out = new Array(a.length);
+  idx.forEach((i, r) => (out[i] = r));
+  return out;
+}
+
+/** One dot per hour of the week: where it ranks in the first weeks (across) and in the last weeks (up). A diagonal means it held. */
+function oosSvg(oos) {
+  const { early, late } = oos.profiles;
+  const keep = [];
+  for (let i = 0; i < early.length; i++) if (Number.isFinite(early[i]) && Number.isFinite(late[i])) keep.push(i);
+  const rx = ranksOf(keep.map((i) => early[i]));
+  const ry = ranksOf(keep.map((i) => late[i]));
+  const n = Math.max(1, keep.length - 1);
+  const W = 240;
+  const H = 150;
+  const L = 8;
+  const T = 8;
+  const B = 24;
+  const w = W - L - 8;
+  const h = H - T - B;
+  let svg = `<svg class="chart oos-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each of ${keep.length} hours of the week placed by its rank in the first ${oos.weeksEarly} weeks and in the last ${oos.weeksLate} weeks. Rank correlation ${rho2(oos.rho)}. Dots along the rising diagonal mean the pattern held.">`;
+  svg += `<line x1="${L}" y1="${T + h}" x2="${L + w}" y2="${T}" stroke="#C9C6DC" stroke-width="1"/>`;
+  svg += `<rect x="${L}" y="${T}" width="${w}" height="${h}" fill="none" stroke="#C9C6DC" stroke-width="1"/>`;
+  keep.forEach((_, j) => {
+    svg += `<circle cx="${(L + (rx[j] / n) * w).toFixed(1)}" cy="${(T + h - (ry[j] / n) * h).toFixed(1)}" r="2.2" fill="${RAMP[3]}" fill-opacity="0.75"/>`;
+  });
+  svg += `<text x="${L}" y="${H - 6}" class="muted">first ${oos.weeksEarly} weeks, low to high</text>`;
+  svg += `<text x="${W - 8}" y="${H - 6}" text-anchor="end" class="muted">last ${oos.weeksLate}: up</text>`;
+  svg += `</svg>`;
+  return svg;
+}
+
 export function realHtml({ obs, tests }) {
   if (!tests) return `<p>Running the shuffle test on 1,000 shuffles for each measure.</p><div class="skeleton-line"></div><div class="skeleton-line short"></div>`;
   let out = '';
@@ -266,7 +337,8 @@ export function realHtml({ obs, tests }) {
       state = 'Not enough weeks to tell';
       text = `<p>This pool has ${obs.weeksFull} full ${obs.weeksFull === 1 ? 'week' : 'weeks'} of hourly history. The test needs at least 4, because each hour of the week needs several past weeks to stand on. No verdict is shown.</p>`;
     } else {
-      state = res.verdict === 'real' ? 'Real' : res.verdict === 'likely' ? 'Probably real' : 'Could be luck';
+      const cmb = combine(res, res.oos);
+      state = cmb.label;
       const stand = res.cells.filter((c) => c.standout).sort((x, y) => Math.abs(y.z) - Math.abs(x.z));
       const list = stand
         .slice(0, 10)
@@ -279,6 +351,8 @@ export function realHtml({ obs, tests }) {
           ? `<p class="small">${stand.length} of the 168 hours stand out on their own (${res.highCount} ${meta.high}, ${res.lowCount} reliably ${meta.low}), picked with a 10% false discovery rate, so about one in ten of them may still be luck. Strongest: ${esc(list)}${stand.length > 10 ? ', and more' : ''}. Under the stricter rule that allows for no false hour at all, ${res.strictCount} stand out.</p>`
           : `<p class="small">None of the 168 hours stands out on its own${res.verdict !== 'noise' ? '. The shape is real as a whole, but each single hour rests on few weeks' : ''}.</p>`);
       chart = histSvg(res, meta);
+      if (cmb.text) text += `<p class="oos${cmb.cautious ? ' cautious' : ''}"><strong>${cmb.state === 'one-test' ? 'Later weeks, not checked.' : 'Earlier against later weeks.'}</strong> ${esc(cmb.text)}</p>`;
+      if (res.oos?.status === 'ok' && res.oos.profiles) chart += oosSvg(res.oos);
     }
     rows.push(
       `<div class="verdict-row"><h3>${esc(meta.name)}</h3><div><p class="state">${state}</p>${text}</div><div>${chart}</div></div>`,
@@ -286,18 +360,18 @@ export function realHtml({ obs, tests }) {
   }
   out += rows.join('');
   // table equivalent
-  out += `<div class="table-wrap"><table class="plain"><caption>The same results as numbers</caption><thead><tr><th scope="col">Measure</th><th scope="col" class="r">Real gap</th><th scope="col" class="r">Typical shuffled gap</th><th scope="col" class="r">Shuffles at least as large</th><th scope="col" class="r">Hours that stand out (10% false discovery rate)</th><th scope="col" class="r">Hours that stand out (strict, no false hour)</th><th scope="col" class="r">Full weeks</th></tr></thead><tbody>`;
+  out += `<div class="table-wrap"><table class="plain"><caption>The same results as numbers</caption><thead><tr><th scope="col">Measure</th><th scope="col" class="r">Real gap</th><th scope="col" class="r">Typical shuffled gap</th><th scope="col" class="r">Shuffles at least as large</th><th scope="col" class="r">Hours that stand out (10% false discovery rate)</th><th scope="col" class="r">Hours that stand out (strict, no false hour)</th><th scope="col" class="r">Full weeks</th><th scope="col" class="r">Earlier against later weeks</th></tr></thead><tbody>`;
   for (const m of ['volume', 'range', 'wick']) {
     const meta = MEASURE[m];
     const r = tests[m];
     if (!r || r.status !== 'ok') {
-      out += `<tr><th scope="row">${esc(meta.name)}</th><td colspan="6">Not enough weeks to tell</td></tr>`;
+      out += `<tr><th scope="row">${esc(meta.name)}</th><td colspan="7">Not enough weeks to tell</td></tr>`;
       continue;
     }
-    out += `<tr><th scope="row">${esc(meta.name)}</th><td class="r">${esc(meta.fmt(r.observedGap))}</td><td class="r">${esc(meta.fmt(r.shuffleGapMedian))}</td><td class="r">${fmtInt(r.k)} of ${fmtInt(r.shuffles)}</td><td class="r">${r.standoutCount} of 168 (${r.highCount} high, ${r.lowCount} low)</td><td class="r">${r.strictCount} of 168</td><td class="r">${r.weeksFull}</td></tr>`;
+    out += `<tr><th scope="row">${esc(meta.name)}</th><td class="r">${esc(meta.fmt(r.observedGap))}</td><td class="r">${esc(meta.fmt(r.shuffleGapMedian))}</td><td class="r">${fmtInt(r.k)} of ${fmtInt(r.shuffles)}</td><td class="r">${r.standoutCount} of 168 (${r.highCount} high, ${r.lowCount} low)</td><td class="r">${r.strictCount} of 168</td><td class="r">${r.weeksFull}</td><td class="r">${oosCell(r.oos)}</td></tr>`;
   }
   out += `</tbody></table></div>`;
-  out += `<p class="small">Shuffles: 1,000 per measure, seeded so the same pool gives the same answer every time. Single hours: Benjamini-Hochberg false discovery control at 10%, and the stricter max-statistic count, explained on the <a href="/methods#shuffle">methods page</a>.</p>`;
+  out += `<p class="small">Shuffles: 1,000 per measure, seeded so the same pool gives the same answer every time. Single hours: Benjamini-Hochberg false discovery control at 10%, and the stricter max-statistic count, explained on the <a href="/methods#shuffle">methods page</a>. Earlier against later weeks: the rank correlation between the hour-of-week profile of the first half of the weeks and that of the second half, with its own 1,000 shuffles and a 5% threshold, explained on the <a href="/methods#holdout">methods page</a> too.</p>`;
   return out;
 }
 

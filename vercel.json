@@ -8,6 +8,9 @@
     },
     "api/cg.js": {
       "maxDuration": 10
+    },
+    "api/wallet.js": {
+      "maxDuration": 20
     }
   },
   "headers": [

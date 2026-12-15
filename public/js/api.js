@@ -8,17 +8,7 @@ export class DataError extends Error {
   }
 }
 
-export const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const ADDRESS_IN_TEXT = /[1-9A-HJ-NP-Za-km-z]{32,44}/g;
-
-/** Pull an address out of whatever was pasted: a bare address or a link that contains one. */
-export function extractAddress(text) {
-  const t = String(text || '').trim();
-  if (ADDRESS_RE.test(t)) return t;
-  if (/\s/.test(t)) return null;
-  const all = t.match(ADDRESS_IN_TEXT);
-  return all ? all[all.length - 1] : null;
-}
+export { ADDRESS_RE, extractAddress } from './lib/address.js';
 
 async function getJson(url, { signal } = {}) {
   let r;
@@ -99,15 +89,16 @@ export async function trendingPools(opts) {
 
 /**
  * The pool's full hourly history. One request normally; if the server could not finish inside its time budget
- * it hands back a cursor and we ask again, joining the pieces. onProgress({ candles, requests }) is called after each piece.
+ * it hands back a cursor and we ask again, joining the pieces. `pages` asks the server to stop after that many pages (each is up to
+ * 1,000 candles), so the page can show progress between calls; pass 0 for one call. onProgress({ candles, requests }) is called after each piece.
  */
-export async function getHistory(pool, { signal, onProgress, onWait } = {}) {
+export async function getHistory(pool, { signal, onProgress, onWait, pages = 2 } = {}) {
   const byTime = new Map();
   let cursor = null;
   let source = 'pro';
   let softWaits = 0;
-  for (let requests = 1; requests <= 14; requests++) {
-    const url = '/api/history?pool=' + encodeURIComponent(pool) + (cursor ? '&cursor=' + cursor : '');
+  for (let requests = 1; requests <= 16; requests++) {
+    const url = '/api/history?pool=' + encodeURIComponent(pool) + (pages ? '&pages=' + pages : '') + (cursor ? '&cursor=' + cursor : '');
     let j;
     try {
       j = await getJson(url, { signal });
