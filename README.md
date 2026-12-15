@@ -4,11 +4,16 @@ Small Solana tokens trade around the clock. Their liquidity does not. The same t
 
 **Witching Hour** takes any Solana pool, builds its hour-of-the-week picture from CoinGecko's hourly candles, and says honestly whether that picture is real or luck. Nothing here is advice: it describes what happened in past hours and never says what to do.
 
-<!-- LEAD: fill these three lines before submitting
+<!-- LEAD: fill these two lines before submitting
 Live site: (link)
 Video, 3 minutes: (link)
-Screenshots: (images: SOL / USDC dial; PENGUIN dial; the survey table; My week)
 -->
+
+![SOL / USDC: thin between 03:00 and 06:00 UTC, a pattern that survives both tests](docs/sol-usdc.png)
+
+| A pool with no pattern, and the page says so | The survey of the 80 busiest pools |
+|---|---|
+| ![PENGUIN / SOL, every cell hatched](docs/penguin.png) | ![Survey table](docs/survey.png) |
 
 Built for the CoinGecko x Superteam "Long Tail" hackathon, Trading track. The judging question there is "are the numbers right, and is the risk handled?", so the statistics are pure modules with tests, and every figure shows the sample behind it.
 
